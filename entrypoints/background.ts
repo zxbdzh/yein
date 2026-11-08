@@ -2,7 +2,24 @@ import { AnalysisCoordinator } from '../src/ai/analysis-coordinator';
 import { createDefaultAiAdapterRegistry } from '../src/ai/create-adapter-registry';
 import { DexieProposalRepository } from '../src/ai/proposal';
 import { ChromeProfileRepository } from '../src/ai/profiles/profile-repository';
+import { selectProfileForCapability } from '../src/ai/profiles/profile-selector';
+import { modelProfileKey } from '../src/ai/profiles/profile-key';
 import { ChromeBookmarkRepository } from '../src/platform/chrome/bookmarks-adapter';
+import { ExternalApplicationService } from '../src/external/application-service';
+import { ExternalWriteService } from '../src/external/write-service';
+import { DexieExternalRequestRepository } from '../src/external/request-repository';
+import { ExternalPlanService } from '../src/external/plan-service';
+import { DexieExternalPlanRepository } from '../src/external/plan-repository';
+import { ChromeKnowledgeSettingsRepository } from '../src/knowledge/settings';
+import { KnowledgeRepository } from '../src/knowledge/repository';
+import { KnowledgeService } from '../src/knowledge/service';
+import { KnowledgeManagementService } from '../src/knowledge/management';
+import { captureKnowledgePage } from '../src/knowledge/browser-capture';
+import { ExternalNativeBridge } from '../src/external/native-bridge';
+import { ExternalManagementService } from '../src/external/management-service';
+import { EXTERNAL_HOST, EXTERNAL_SETTINGS_KEY } from '../src/external/contracts';
+import { SearchReranker } from '../src/search/reranking/search-reranker';
+import { ChromeRerankSettingsRepository } from '../src/search/reranking/settings';
 import type { ChromeBookmarkApi } from '../src/platform/chrome/chrome-types';
 import { registerBrowserCommands } from '../src/platform/chrome/commands';
 import {
@@ -89,6 +106,7 @@ import { UndoService } from '../src/operations/undo-service';
 import type { SleepReviewTrigger } from '../src/settings/settings-repository';
 
 const TASK_WAKE_ALARM = 'siftmark-task-wake';
+const EXTERNAL_RETRY_ALARM = 'siftmark-external-reconnect';
 const RECYCLE_PURGE_ALARM = 'siftmark-recycle-purge';
 const VISIT_TRACKING_KEY = 'siftmark.visits.enabled.v1';
 const ACTIVE_CAPTURE_SESSION_KEY = 'siftmark.capture-agent.active-session.v1';
@@ -132,6 +150,78 @@ export default defineBackground(() => {
   const proposals = new DexieProposalRepository(database);
   const metadata = new DexieMetadataRepository(database);
   const operations = new DexieOperationRepository(database);
+  const externalWrites = new ExternalWriteService({
+    bookmarks, metadata, operations, journal: new DexieExternalRequestRepository(database)
+  });
+  const externalPlans = new ExternalPlanService({
+    bookmarks, metadata, operations, writes: externalWrites, repository: new DexieExternalPlanRepository(database)
+  });
+  const knowledgeRepository = new KnowledgeRepository(database);
+  const knowledgeSettings = new ChromeKnowledgeSettingsRepository(browser.storage.local);
+  const knowledgeService = new KnowledgeService({
+    repository: knowledgeRepository, settings: knowledgeSettings, bookmarks, tasks,
+    capturePage: (bookmark, signal) => captureKnowledgePage(browser.tabs, bookmark, signal),
+    reranker: new SearchReranker(new ChromeRerankSettingsRepository(browser.storage.local)),
+    embedding: async () => {
+      const config = await knowledgeSettings.get();
+      const assignments = await settings.getProfileAssignments();
+      const profile = selectProfileForCapability(await profiles.list(), 'embed', config.profileId || assignments.embed);
+      if (!profile || config.profileId && profile.id !== config.profileId) return null;
+      const adapter = adapters.get(profile.protocol);
+      if (!adapter?.embed) return null;
+      const identity = JSON.stringify([modelProfileKey(profile), profile.protocol, profile.endpoint, profile.model, 'knowledge-chunks-v1']);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+      const spaceKey = `knowledge-${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+      return {
+        spaceKey, profileId: profile.id, endpoint: profile.endpoint, model: profile.model,
+        embed: (texts, signal) => adapter.embed!(profile, texts, signal)
+      };
+    }
+  });
+  const knowledgeManagement = new KnowledgeManagementService({
+    service: knowledgeService, extensionId: browser.runtime.id,
+    optionsUrl: browser.runtime.getURL('/options.html')
+  });
+  const externalApplication = new ExternalApplicationService({
+    storage: browser.storage.local,
+    writes: externalWrites,
+    plans: externalPlans,
+    knowledge: knowledgeService,
+    loadNodes: () => bookmarks.getTree(),
+    wakePlans: () => runner.runUntilIdle(),
+    reranker: new SearchReranker(new ChromeRerankSettingsRepository(browser.storage.local)),
+    loadLibrary: async () => {
+      const [nodes, rows] = await Promise.all([bookmarks.getTree(), metadata.list()]);
+      return { nodes, metadata: rows };
+    }
+  });
+  const externalBridge = new ExternalNativeBridge({
+    application: externalApplication,
+    connect: () => {
+      const port = browser.runtime.connectNative(EXTERNAL_HOST);
+      return {
+        postMessage: message => port.postMessage(message),
+        disconnect: () => port.disconnect(),
+        onMessage: { addListener: listener => port.onMessage.addListener(listener) },
+        onDisconnect: { addListener: listener => port.onDisconnect.addListener(() => {
+          // Chrome 要求读取 lastError；具体宿主错误不传给外部客户端。
+          void browser.runtime.lastError;
+          listener();
+        }) }
+      };
+    },
+    retry: async () => { await browser.alarms.create(EXTERNAL_RETRY_ALARM, { delayInMinutes: 0.5 }); },
+    clearRetry: () => browser.alarms.clear(EXTERNAL_RETRY_ALARM)
+  });
+  const externalManagement = new ExternalManagementService({
+    application: externalApplication,
+    bridge: externalBridge,
+    extensionId: browser.runtime.id,
+    optionsUrl: browser.runtime.getURL('/options.html')
+  });
+  runner.register('external-plan', context => externalApplication.runExternalPlan(context));
+  runner.register('knowledge-capture', context => knowledgeService.runCapture(context));
+  runner.register('knowledge-embed', context => knowledgeService.runEmbed(context));
   const bookmarkCommands = new BookmarkCommandService(
     bookmarks,
     operations,
@@ -858,11 +948,13 @@ export default defineBackground(() => {
   };
 
   const processTasks = async () => {
+    await externalApplication.recoverExternalPlans();
     await recoverInterruptedTasks(tasks, Date.now());
     await captureSessions.expirePending(Date.now());
     await runner.runUntilIdle();
   };
   void processTasks();
+  void externalBridge.refresh();
   void enqueueConfiguredEmbeddings();
   void healthScheduler.restore();
   void experiences.recover().catch(() => undefined);
@@ -880,11 +972,16 @@ export default defineBackground(() => {
   });
   registerBrowserCommands(browser.commands, () => void saveActiveTab());
   browser.runtime.onMessage.addListener(
-    (message: unknown, sender: { tab?: { id?: number }; url?: string }) => {
+    (message: unknown, sender: { id?: string; tab?: { id?: number }; url?: string }) => {
       const value = message as {
         type?: string;
         input?: RuntimeMessageInput & Record<string, unknown>;
       };
+      if (value.type === 'external-access') return externalManagement.handle(value.input, sender);
+      if (value.type === 'knowledge-management') return knowledgeManagement.handle(value.input, sender).then(result => {
+        if (result.ok && (value.input as { action?: string } | undefined)?.action !== 'status') void runner.runUntilIdle();
+        return result;
+      });
       if ((value.type?.startsWith('webdav-') || value.type?.startsWith('updater-')) && !sender.url?.startsWith(browser.runtime.getURL('/'))) return Promise.reject(new Error('仅允许扩展设置页操作同步与更新'));
       if (value.type === 'updater-status') return updates.status();
       if (value.type === 'updater-check') return updates.check();
@@ -1031,6 +1128,7 @@ export default defineBackground(() => {
     }
   );
   browser.bookmarks.onCreated.addListener((id, bookmark) => {
+    void knowledgeService.reconcile().then(() => runner.runUntilIdle()).catch(() => undefined);
     if (!bookmark.url || captureOwnedUrls.has(bookmark.url)) return;
     void settings.getSmartBookmarkSettings().then(async (preference) => {
       if (!preference.captureNativeBookmarks) return;
@@ -1051,6 +1149,12 @@ export default defineBackground(() => {
       });
     });
   });
+  const reconcileKnowledge = () => {
+    void knowledgeService.reconcile().then(() => runner.runUntilIdle()).catch(() => undefined);
+  };
+  browser.bookmarks.onRemoved.addListener(reconcileKnowledge);
+  browser.bookmarks.onMoved.addListener(reconcileKnowledge);
+  browser.bookmarks.onChanged.addListener(reconcileKnowledge);
   browser.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === contextMenuIds[3])
       void browser.tabs.create({
@@ -1097,6 +1201,8 @@ export default defineBackground(() => {
     });
   });
   browser.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes[EXTERNAL_SETTINGS_KEY])
+      void externalBridge.refresh();
     if (areaName === 'local' && (changes[settingsKeys.sleepReview] || changes[settingsKeys.agentLearning]))
       void sleepReviewScheduler.configure('settings');
   });
@@ -1104,7 +1210,8 @@ export default defineBackground(() => {
     void sleepReviewScheduler.handleIdleState(state);
   });
   browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === TASK_WAKE_ALARM) void runner.runUntilIdle();
+    if (alarm.name === EXTERNAL_RETRY_ALARM) void externalBridge.refresh();
+    else if (alarm.name === TASK_WAKE_ALARM) void runner.runUntilIdle();
     else if (alarm.name === RECYCLE_PURGE_ALARM) void enqueueRecyclePurge();
     else if (alarm.name === HEALTH_SCAN_ALARM)
       void healthScheduler.getSchedule().then(async (schedule) => {

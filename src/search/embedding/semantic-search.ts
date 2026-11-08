@@ -15,14 +15,16 @@ export class EmbeddingSemanticSearch implements SemanticSearchPort {
     private readonly getDocuments: () => SearchDocument[]
   ) {}
 
-  async search(query: SearchQuery): Promise<SearchResult[]> {
+  async search(query: SearchQuery, signal?: AbortSignal): Promise<SearchResult[]> {
+    signal?.throwIfAborted();
     if (!this.adapter.embed) return [];
     const [queryVector] = await this.adapter.embed(
       this.profile,
       [sanitizeModelText(query.text)],
-      new AbortController().signal
+      signal ?? new AbortController().signal
     );
     if (!queryVector?.length) return [];
+    signal?.throwIfAborted();
     const documents = new Map(this.getDocuments().filter((document) => matchesSearchFilters(document, query.filters)).map((document) => [document.bookmarkId, document]));
     const matches = await this.vectors.query(queryVector, {
       profileId: modelProfileKey(this.profile),

@@ -26,6 +26,8 @@ Copyright notices and the ISC permission/disclaimer text are retained in the ins
 
 Direct runtime packages:
 
+- `@modelcontextprotocol/sdk@1.32.2`
+- `sqlite-vec@0.1.9` (MIT / Apache-2.0; optional Windows MCP vector extension, license text included in the component archive)
 - `@tanstack/react-virtual@3.14.9`
 - `lottie-react@2.4.1`
 - `minisearch@7.2.0`
@@ -58,6 +60,8 @@ Individual copyright holders are listed in the corresponding installed package `
 The Siftmark brand mark and JSON animation assets under `assets/` were created for this project and are not MarkAI assets. UI symbols supplied by Lucide are covered by the ISC notice above. No remote font, icon, animation, or image CDN is used at runtime.
 
 ## Verification
+
+The optional Windows MCP component bundles the official TypeScript MCP SDK and the runtime packages included by its build. Its generated `THIRD-PARTY-LICENSES.txt` contains the package name, resolved version, declared license and complete license text for every bundled package. The component archive includes this file alongside its setup instructions.
 
 From an installed workspace, regenerate the production inventory with:
 

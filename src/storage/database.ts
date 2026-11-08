@@ -2,6 +2,9 @@ import Dexie, { type Table } from 'dexie';
 import type { SpecialFolderPlacement } from '../bookmarks/recycle-service';
 import type { OrganizationReviewRecord } from '../bookmarks/organization-review';
 import type { BookmarkMetadata } from './types';
+import type { ExternalRequestRecord } from '../external/request-repository';
+import type { ExternalPlanRecord } from '../external/plan-service';
+import type { KnowledgeDocument, KnowledgeChunk, KnowledgeVector, KnowledgeTombstone, KnowledgeState } from '../knowledge/types';
 import type {
   AnalysisProposalRecord,
   AiUsageLogRecord,
@@ -21,10 +24,20 @@ import type {
 import {
   CURRENT_SCHEMA_VERSION,
   initialSchemaStores,
-  schemaStores
+  schemaStores,
+  versionEightStores,
+  versionNineStores,
+  versionTenStores
 } from './migrations';
 
 export class SiftmarkDatabase extends Dexie {
+  knowledgeDocuments!: Table<KnowledgeDocument, string>;
+  knowledgeChunks!: Table<KnowledgeChunk, string>;
+  knowledgeVectors!: Table<KnowledgeVector, string>;
+  knowledgeTombstones!: Table<KnowledgeTombstone, number>;
+  knowledgeState!: Table<KnowledgeState, string>;
+  externalPlans!: Table<ExternalPlanRecord, string>;
+  externalRequests!: Table<ExternalRequestRecord, string>;
   bookmarkMetadata!: Table<BookmarkMetadata, string>;
   thumbnails!: Table<ThumbnailRecord, string>;
   operationLog!: Table<OperationLogRecord, string>;
@@ -46,6 +59,9 @@ export class SiftmarkDatabase extends Dexie {
   constructor(name = 'siftmark') {
     super(name);
     this.version(1).stores(initialSchemaStores);
+    this.version(8).stores(versionEightStores);
+    this.version(9).stores(versionNineStores);
+    this.version(10).stores(versionTenStores);
     this.version(CURRENT_SCHEMA_VERSION).stores(schemaStores);
   }
 }

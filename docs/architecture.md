@@ -2,7 +2,7 @@
 
 ## 系统边界
 
-Siftmark 是单个 Manifest V3 扩展，没有账号、云数据库或 Siftmark 服务端。外部系统只有 Chromium API 与用户主动配置的模型 Endpoint。
+Siftmark 是单个 Manifest V3 扩展，带可选 Windows MCP 组件，没有账号或云数据库。外部系统包括 Chromium API、用户主动配置的模型 Endpoint 和 WebDAV；MCP 组件保存可重建的本机向量缓存。
 
 ```text
 Native bookmark / Command / Context menu
@@ -21,6 +21,8 @@ Native bookmark / Command / Context menu
 
 UI 不直接跨模块修改 Chrome API 或数据库表。入口负责组装，领域模块定义行为，`src/platform/chrome` 和 `src/storage` 实现端口。
 
+`knowledge` 管理用户主动选择的正文快照、分块、嵌入和原文引用。扩展 IndexedDB 是唯一数据源，Node MCP 组件的 SQLite + sqlite-vec 只持久化派生向量与同步游标。采集与嵌入使用持久任务；模型内容授权、客户端目录、版本和 URL 在外发与交付前复核。
+
 ## 入口职责
 
 | 入口                        | 职责                                                                     |
@@ -36,6 +38,7 @@ UI 不直接跨模块修改 Chrome API 或数据库表。入口负责组装，�
 
 - `bookmarks`：`BookmarkRepository`、保存、归档、回收与特殊文件夹。
 - `operations`：带前后快照和幂等键的变更日志、单项/批量撤销。
+- `external`：按客户端和目录授权的应用服务、单条写入命令、持久请求去重、批量方案和可信设置管理；MCP 适配器和 Native Messaging 只承担通信，批量执行通过持久任务逐项复用既有命令与撤销服务。
 - `tasks`：持久队列、认领、终态、取消和 Worker 恢复。
 - `ai`：模型档案、协议适配、提示词、Schema、脱敏、网络错误和审核提案。
 - `rules`：本地优先匹配与终止动作。

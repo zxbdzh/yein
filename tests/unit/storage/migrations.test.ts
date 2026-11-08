@@ -6,7 +6,7 @@ import {
 
 describe('storage schema', () => {
   it('declares the initial version and all durable stores', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(8);
+    expect(CURRENT_SCHEMA_VERSION).toBe(11);
     expect(Object.keys(schemaStores)).toEqual(
       expect.arrayContaining([
         'bookmarkMetadata',
@@ -15,7 +15,14 @@ describe('storage schema', () => {
         'specialFolderPlacements',
         'captureSessions',
         'capturePreferences',
-        'syncStates'
+        'syncStates',
+        'externalRequests',
+        'externalPlans',
+        'knowledgeDocuments',
+        'knowledgeChunks',
+        'knowledgeVectors',
+        'knowledgeTombstones',
+        'knowledgeState'
       ])
     );
   });

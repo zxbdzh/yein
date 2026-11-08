@@ -83,6 +83,8 @@ See the [development guide](docs/development.md) and [model protocols](docs/mode
 - [User guide](docs/user-guide.md) · [Development guide](docs/development.md) · [Architecture](docs/architecture.md)
 - [Capture agent design](docs/design/2026-08-11-capture-agent.md) · [Model protocols](docs/model-protocols.md)
 - [Backup & restore](docs/backup-and-restore.md) · [Privacy & permissions](docs/privacy-and-permissions.md)
+- [External AI / MCP setup](docs/mcp.md) (Chinese): optional Windows component for folder-scoped retrieval and separately authorized bookmark writes
+- [Body knowledge base](docs/knowledge.md) (Chinese): opt-in snapshots, source citations and persistent local vector retrieval
 
 ## License
 

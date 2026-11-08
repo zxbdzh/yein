@@ -59,6 +59,12 @@ import { OrganizationReviewDialog } from '../../src/ui/manager/OrganizationRevie
 import { AgentExperienceService, experienceScore, type CaptureLearningMemory } from '../../src/capture-agent';
 import { applyOrganizationExperience } from '../../src/capture-agent/organization-experience';
 import { UndoService } from '../../src/operations/undo-service';
+import { LocalSearchIndex } from '../../src/search/local-search-index';
+import { SearchService } from '../../src/search/search-service';
+import { buildSearchDocuments } from '../../src/search/build-search-documents';
+import { SearchReranker, type RerankInfo } from '../../src/search/reranking/search-reranker';
+import { ChromeRerankSettingsRepository, RERANK_SETTINGS_KEY } from '../../src/search/reranking/settings';
+import { DexieMetadataRepository } from '../../src/storage/metadata-repository';
 
 type BatchAction =
   'organize' | 'sort' | 'rename' | 'classify' | 'health' | 'delete';
@@ -88,6 +94,53 @@ export default function App() {
   const [expanded, setExpanded] = useState(new Set<string>());
   const [selected, setSelected] = useState(new Set<string>());
   const [query, setQuery] = useState('');
+  const [rankedIds, setRankedIds] = useState<string[] | null>(null);
+  const [searchRanking, setSearchRanking] = useState<RerankInfo | null>(null);
+  const [searchPending, setSearchPending] = useState(false);
+  const [searchRevision, setSearchRevision] = useState(0);
+  const reranker = useMemo(() => new SearchReranker(
+    new ChromeRerankSettingsRepository(browser.storage.local)
+  ), []);
+  useEffect(() => {
+    const changed = (changes: Record<string, unknown>, areaName: string) => {
+      if (areaName === 'local' && changes[RERANK_SETTINGS_KEY]) setSearchRevision(value => value + 1);
+    };
+    browser.storage.onChanged.addListener(changed);
+    return () => browser.storage.onChanged.removeListener(changed);
+  }, []);
+  useEffect(() => {
+    setRankedIds(null);
+    setSearchRanking(null);
+    if (!query.trim()) { setSearchPending(false); return; }
+    let active = true;
+    const controller = new AbortController();
+    setSearchPending(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const metadata = await new DexieMetadataRepository(learningDatabase).list();
+        if (!active) return;
+        const documents = buildSearchDocuments(
+          nodes, new Map(metadata.map(row => [row.bookmarkId, row])), new Map()
+        );
+        const index = new LocalSearchIndex();
+        await index.rebuild(documents);
+        const service = new SearchService(index, undefined, { reranker, documents: () => documents });
+        const results = await service.search({
+          text: query, filters: {}, limit: Math.max(nodes.length, 40)
+        }, controller.signal);
+        if (!active) return;
+        const ranking = results[0]?.ranking;
+        setRankedIds(ranking?.state === 'reranked' || ranking?.state === 'fallback'
+          ? results.map(result => result.bookmarkId) : null);
+        setSearchRanking(results[0]?.ranking ?? null);
+      })().catch(error => {
+        if (active && (error as Error).name !== 'AbortError') {
+          setSearchRanking({ state: 'fallback', reason: 'unavailable' });
+        }
+      }).finally(() => { if (active) setSearchPending(false); });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [query, nodes, learningDatabase, reranker, searchRevision]);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
@@ -283,7 +336,14 @@ export default function App() {
     for (const rows of map.values()) rows.sort((a, b) => (searchScores.get(b.id) ?? 0) - (searchScores.get(a.id) ?? 0) || a.index - b.index);
     return map;
   }, [nodes, searchScores]);
-  const visibleRoots = children.get('0') ?? [];
+  const visibleRoots = useMemo(() => {
+    if (!query.trim() || rankedIds === null) return children.get('0') ?? [];
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    return rankedIds.flatMap(id => {
+      const node = byId.get(id);
+      return node && isBookmark(node) ? [node] : [];
+    });
+  }, [query, rankedIds, children, nodes]);
   const bookmarks = nodes.filter(isBookmark);
   const selectedBookmarks = bookmarks.filter((node) => selected.has(node.id));
   const selectedFolders = nodes.filter(
@@ -669,7 +729,7 @@ export default function App() {
     const folder = !isBookmark(node);
     const childRows = children.get(node.id) ?? [];
     const matches =
-      !query ||
+      !query || rankedIds?.includes(node.id) ||
       `${node.title} ${node.url ?? ''}`
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase());
@@ -776,6 +836,8 @@ export default function App() {
           <div className="tree-search">
             <Search size={17} />
             <input
+              type="search"
+              aria-label="搜索书签"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="搜索书签…"
@@ -791,7 +853,13 @@ export default function App() {
             ) : null}
           </div>
           <div className="tree-scroll">
-            {query && learningMemories.length > 0 ? <small className="organize-hint" role="status">已结合本地偏好调整搜索顺序；学习记录未上传</small> : null}
+            <output role="status" aria-label="搜索排序状态" className="organize-hint">
+              {query.trim() ? searchPending ? '正在检索…'
+                : searchRanking?.state === 'reranked' ? '已按模型重排'
+                  : searchRanking?.state === 'fallback' ? '重排暂不可用，已使用原排序'
+                    : '本地搜索' : ''}
+            </output>
+            {query && rankedIds === null && learningMemories.length > 0 ? <small className="organize-hint" role="status">已结合本地偏好调整搜索顺序；学习记录未上传</small> : null}
             {visibleRoots.map((node) => renderNode(node, 0))}
           </div>
         </section>

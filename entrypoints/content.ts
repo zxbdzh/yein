@@ -214,6 +214,14 @@ export default defineContentScript({
         return Promise.resolve(
           extractPageCapture(document, location, value.blockedDomains ?? [])
         );
+      if (value.type === 'capture-knowledge-page') {
+        return browser.storage.local.get(null).then(stored => {
+          const blocked = Object.entries(stored)
+            .filter(([key, enabled]) => key.startsWith('siftmark.content.hidden.') && enabled === true)
+            .map(([key]) => key.slice('siftmark.content.hidden.'.length));
+          return extractPageCapture(document, location, blocked, 200_000);
+        });
+      }
     });
 
     const host = document.createElement('div');

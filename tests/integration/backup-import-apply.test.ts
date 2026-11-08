@@ -16,12 +16,43 @@ import { UndoService } from '../../src/operations/undo-service';
 import { openSiftmarkDatabase } from '../../src/storage/database';
 import { DexieMetadataRepository } from '../../src/storage/metadata-repository';
 import { DexieTaskRepository } from '../../src/tasks/task-repository';
+import { EXTERNAL_SETTINGS_KEY } from '../../src/external/contracts';
 
 const databaseName = 'siftmark-backup-import-test';
 
 afterEach(async () => Dexie.delete(databaseName));
 
 describe('backup import application', () => {
+  it('does not restore external client authorizations from an imported configuration', async () => {
+    const database = openSiftmarkDatabase(databaseName);
+    const bookmarks = new MemoryBookmarks([{ id: 'root', parentId: '0', index: 0, title: '书签栏' }]);
+    const metadata = new DexieMetadataRepository(database);
+    const tasks = new DexieTaskRepository(database);
+    const commands = new BookmarkCommandService(bookmarks, new DexieOperationRepository(database), metadata);
+    const localAuthorization = { enabled: false, instanceId: 'local-installation', clients: [] };
+    const configuration: Record<string, unknown> = { [EXTERNAL_SETTINGS_KEY]: localAuthorization };
+    const graph = nestedGraph();
+    graph.settings = {
+      [EXTERNAL_SETTINGS_KEY]: { enabled: true, instanceId: 'restored-installation', clients: [{ id: 'old-client' }] },
+      'siftmark.settings.appearance.v1': { theme: 'dark' }
+    };
+    const plan = createImportPlan(graph, [], {}, 'root', 'plan-authorization');
+    await tasks.put(createImportTask(plan, 1, 'task-authorization'));
+
+    expect(await applyImportPlan('task-authorization', {
+      bookmarks, commands, metadata, tasks,
+      recoveryPoints: new DexieImportRecoveryRepository(database),
+      configuration: {
+        get: async key => ({ [key]: configuration[key] }),
+        set: async values => { Object.assign(configuration, values); }
+      }
+    })).toMatchObject({ state: 'succeeded' });
+
+    expect(configuration[EXTERNAL_SETTINGS_KEY]).toEqual(localAuthorization);
+    expect(configuration['siftmark.settings.appearance.v1']).toEqual({ theme: 'dark' });
+    database.close();
+  });
+
   it('creates a recovery point before applying nodes in parent-first order', async () => {
     const database = openSiftmarkDatabase(databaseName);
     const bookmarks = new MemoryBookmarks([

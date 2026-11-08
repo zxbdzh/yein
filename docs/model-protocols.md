@@ -121,6 +121,14 @@ Anthropic 原生 Messages 没有使用 OpenAI 的 `response_format`。Siftmark �
 
 补充预置选择测试和本地夹具请求断言。不要添加服务商专用请求体、任意 Header 编辑器、JSONPath 或可执行脚本。只有 wire protocol 实质不同且能够维持固定安全边界时才新增适配器。
 
+## 独立重排协议
+
+重排设置独立于聊天和嵌入模型档案，入口为“常规 → 搜索重排模型”。当前支持 Cohere v2 Rerank 线协议，参考 [Cohere Rerank API](https://docs.cohere.com/reference/rerank)。端点填写完整 URL，不自动追加路径。
+
+请求为 `POST`，JSON 字段包括 `model`、`query`、字符串数组 `documents` 及 `top_n`。API Key 非空时使用 Bearer 鉴权，空值可用于不需要鉴权的本地服务。请求不携带浏览器凭据，禁止重定向。
+
+响应使用 `results` 数组中的 `index` 与 `relevance_score`。索引必须唯一且完整覆盖发送的候选，评分必须为 0–1 的有限数；按分数降序排列，同分保持原顺序。额外返回的文档内容不会替换本地收藏。配置、内容范围、超时、分页及备份行为见 [MCP 使用说明](mcp.md#可选搜索重排)。
+
 ## 故障排查
 
 - `authentication/authorization`：检查 API Key、账号权限和认证协议。

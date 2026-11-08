@@ -9,6 +9,8 @@ import {
 import { stableStringify } from './native-exporter';
 import { parseNativeBackup } from './native-importer';
 import type { ImportGraph } from './types';
+import { EXTERNAL_SETTINGS_KEY } from '../external/contracts';
+import { KNOWLEDGE_SETTINGS_KEY } from '../knowledge/settings';
 
 export interface RedactedProfileConfiguration {
   id: string;
@@ -83,7 +85,8 @@ export async function exportEncryptedCompleteConfiguration(
       version: 1,
       exportedAt: (input.exportedAt ?? new Date()).toISOString(),
       profiles: input.profiles,
-      settings: input.settings
+      settings: Object.fromEntries(Object.entries(input.settings)
+        .filter(([key]) => key !== EXTERNAL_SETTINGS_KEY && key !== KNOWLEDGE_SETTINGS_KEY))
     })
   );
   if (input.nativeBackup) {
@@ -176,6 +179,7 @@ function parseCompleteConfiguration(value: string): {
 }
 
 function redactApiKeys(value: unknown, key = ''): unknown {
+  if (key === EXTERNAL_SETTINGS_KEY || key === KNOWLEDGE_SETTINGS_KEY) return undefined;
   if (/api.?key/i.test(key)) return undefined;
   if (Array.isArray(value)) {
     return value.flatMap((item) => {

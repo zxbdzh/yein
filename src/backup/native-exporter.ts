@@ -6,6 +6,8 @@ import { sha256Hex } from './checksum';
 import { createZipContainer } from './zip-container';
 import type { BackupManifestV1, ImportNode, NativeBackupDataV1 } from './types';
 import { readBlobBytes } from './blob';
+import { EXTERNAL_SETTINGS_KEY } from '../external/contracts';
+import { KNOWLEDGE_SETTINGS_KEY } from '../knowledge/settings';
 
 export interface NativeExportInput {
   nodes: BookmarkNode[];
@@ -149,6 +151,7 @@ function selectScope(nodes: BookmarkNode[], roots?: string[]): BookmarkNode[] {
 }
 
 function redactSecrets(value: unknown, key = ''): unknown {
+  if (key === EXTERNAL_SETTINGS_KEY || key === KNOWLEDGE_SETTINGS_KEY) return undefined;
   if (/api.?key/i.test(key)) return undefined;
   if (Array.isArray(value)) return value.map((item) => redactSecrets(item));
   if (value && typeof value === 'object')

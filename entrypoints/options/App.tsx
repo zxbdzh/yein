@@ -18,6 +18,10 @@ import { ChromeProfileRepository } from '../../src/ai/profiles/profile-repositor
 import { ModelProfileService } from '../../src/ai/profiles/profile-service';
 import { WebDavSyncSection } from '../../src/ui/options/WebDavSyncSection';
 import { AutoUpdateSection } from '../../src/ui/options/AutoUpdateSection';
+import { ExternalAccessSection } from '../../src/ui/options/ExternalAccessSection';
+import { RerankSettingsSection } from '../../src/ui/options/RerankSettingsSection';
+import { KnowledgeSection } from '../../src/ui/options/KnowledgeSection';
+import { ChromeRerankSettingsRepository } from '../../src/search/reranking/settings';
 import {
   DexieCapturePreferenceRepository,
   DexieCaptureSessionRepository
@@ -87,6 +91,7 @@ export default function App() {
     []
   );
   const usage = useMemo(() => new UsageRepository(database), [database]);
+  const rerankSettings = useMemo(() => new ChromeRerankSettingsRepository(browser.storage.local), []);
   const experiences = useMemo(() => new AgentExperienceService(database, settings, bookmarks), [database, settings, bookmarks]);
   const capturePreferences = useMemo(
     () => new DexieCapturePreferenceRepository(database),
@@ -192,6 +197,9 @@ export default function App() {
               <BookmarkPreferencesSection repository={settings} />
               <WebDavSyncSection />
               <AutoUpdateSection />
+              <ExternalAccessSection />
+              <RerankSettingsSection repository={rerankSettings} />
+              <KnowledgeSection />
               <CaptureLearningSection
                 settingsRepository={settings}
                 experiences={experiences}

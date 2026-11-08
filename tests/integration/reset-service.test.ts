@@ -6,8 +6,27 @@ import {
   type ResetStorageArea
 } from '../../src/settings/reset-service';
 import { openSiftmarkDatabase } from '../../src/storage/database';
+import { RERANK_SETTINGS_KEY, DEFAULT_RERANK_SETTINGS } from '../../src/search/reranking/settings';
 
 describe('ResetService', () => {
+  it('removes reranking endpoint and permissions when resetting model configuration', async () => {
+    const databaseName = 'siftmark-reset-rerank-test';
+    const database = openSiftmarkDatabase(databaseName);
+    const storage = new MemoryResetStorage({
+      [RERANK_SETTINGS_KEY]: { ...DEFAULT_RERANK_SETTINGS, apiKey: 'test-only-key' },
+      unrelated: 'keep'
+    });
+    try {
+      const service = new ResetService(database, storage);
+      await service.execute('model-configuration');
+      expect((await storage.get(RERANK_SETTINGS_KEY))[RERANK_SETTINGS_KEY]).toBeUndefined();
+      expect((await storage.get('unrelated')).unrelated).toBe('keep');
+    } finally {
+      database.close();
+      await Dexie.delete(databaseName);
+    }
+  });
+
   it('previews exact thumbnail rows and blob bytes before clearing only that tier', async () => {
     const databaseName = 'siftmark-reset-thumbnail-test';
     const database = openSiftmarkDatabase(databaseName);

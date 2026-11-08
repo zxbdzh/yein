@@ -1,6 +1,232 @@
 body {
   background: var(--surface-1);
 }
+.rerank-settings-section fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.rerank-settings-section fieldset > label:not(.inline-control) {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rerank-settings-section input[type='checkbox'] {
+  flex: 0 0 auto;
+  min-height: auto;
+  margin: 0;
+}
+.rerank-settings-section .inline-control {
+  justify-content: flex-start;
+}
+
+.knowledge-section {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.knowledge-section .section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.knowledge-section h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+.knowledge-section p {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.knowledge-section [role='alert'] {
+  color: var(--danger);
+}
+.knowledge-section .form-fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 16px 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.knowledge-section .form-fieldset legend {
+  padding: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.knowledge-section .form-fieldset label {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.knowledge-section .form-fieldset .knowledge-setting-value {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.knowledge-section input:not([type='checkbox']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+.knowledge-section input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--settings-accent);
+}
+.knowledge-section button {
+  max-width: 100%;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 10px;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.knowledge-section button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.knowledge-actions,
+.knowledge-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0;
+}
+.knowledge-row-actions {
+  margin: 0;
+}
+.knowledge-embedding {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.knowledge-embedding dt {
+  color: var(--text-2);
+}
+.knowledge-embedding dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.knowledge-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 420px;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+.knowledge-section table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.knowledge-section th,
+.knowledge-section td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.knowledge-section th {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.knowledge-section td:first-child {
+  width: 32%;
+  max-width: 300px;
+}
+.knowledge-url {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.knowledge-badge {
+  display: inline-block;
+  margin: 4px 6px 0 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.knowledge-jobs {
+  padding: 0;
+  list-style: none;
+}
+.knowledge-jobs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.knowledge-jobs p {
+  margin: 4px 0;
+}
+.knowledge-backup > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+}
+.knowledge-confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.knowledge-confirm h3 {
+  margin-top: 0;
+}
+@media (max-width: 640px) {
+  .knowledge-section .form-fieldset .knowledge-setting-value {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .knowledge-jobs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .knowledge-jobs li > button {
+    justify-self: start;
+  }
+}
+@media (max-width: 640px) {
+  .rerank-settings-section fieldset > label:not(.inline-control) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 main {
   max-width: 920px;
   margin: auto;
@@ -87,6 +313,74 @@ section button {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+.external-access-section .form-fieldset {
+  display: grid;
+  grid-column: auto;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 12px 0;
+  padding: 12px;
+}
+.external-access-section .form-fieldset label {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  min-width: 0;
+}
+.external-access-section .external-pairing,
+.external-access-section .external-folder-options {
+  grid-template-columns: minmax(0, 1fr);
+}
+.external-access-section fieldset {
+  min-width: 0;
+}
+.external-pairing,
+.external-folder-options {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.external-folder-options {
+  max-height: 260px;
+  overflow: auto;
+}
+.external-access-section .inline-control {
+  justify-content: flex-start;
+}
+.external-access-section input[type='checkbox'] {
+  flex: 0 0 auto;
+  min-height: auto;
+  margin: 0;
+}
+.external-client-config label,
+.external-client-config textarea {
+  display: block;
+  width: 100%;
+}
+.external-client-config textarea {
+  box-sizing: border-box;
+  margin: 8px 0;
+  font-family: monospace;
+}
+.external-client-list {
+  padding: 0;
+  list-style: none;
+}
+.external-client-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .external-access-section .form-fieldset label {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .settings-list {
   display: grid;
@@ -2303,3 +2597,8 @@ input[type='range'] {
 .update-facts dd { margin: 0; overflow-wrap: anywhere; }
 .update-install-command { display: block; padding: 10px; border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; font-size: 12px; user-select: all; }
 @media (max-width: 640px) { .webdav-sync-section form > label:not(.inline-control), .update-facts > div { grid-template-columns: 1fr; gap: 6px; padding: 8px 0; } }
+
+/* 全局字段集固定在第二列；正文区块为独立单列，解除此约束以免手机产生隐式列。 */
+.knowledge-section .form-fieldset {
+  grid-column: auto;
+}

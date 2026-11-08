@@ -1,0 +1,251 @@
+{
+  "configuration": {
+    "documents": 10000,
+    "chunks": 100000,
+    "dimensions": 384,
+    "seed": 85948945,
+    "queries": 10,
+    "warmup": 2,
+    "firstSyncGateMs": 60000,
+    "warmP95GateMs": 5000,
+    "incrementalGateMs": 10000,
+    "combinedRssDeltaGateBytes": 1610612736
+  },
+  "recoveryConfiguration": {
+    "interruptAfterItems": 30000,
+    "maxRecoveryRequests": 3,
+    "recoveryGateMs": 180000
+  },
+  "environment": {
+    "node": "v22.22.0",
+    "os": "win32 10.0.26200 x64",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "logicalCpus": 32,
+    "browser": "151.0.7922.34"
+  },
+  "scope": "real Chromium IndexedDB/bookmarks + production application/bridge + real C# host/named pipe + SDK + SQLite; native browser registration replaced by a Playwright binding; controlled embeddings, no network",
+  "fixture": {
+    "counts": {
+      "documents": 10000,
+      "chunks": 100000,
+      "vectors": 100000,
+      "bookmarks": 10000
+    },
+    "seedMs": 257482.60000002384,
+    "originalUtf8Bytes": 98500008
+  },
+  "coldStartMs": 1134.1383,
+  "baselineCombinedRssBytes": 582496256,
+  "firstSync": {
+    "durationMs": 19751.6678,
+    "mode": "keyword",
+    "degradation": "vector_backend_unavailable",
+    "sync": {
+      "state": "paused",
+      "afterRevision": 30336,
+      "targetRevision": 100000
+    },
+    "nativeCalls": 66,
+    "deltaCalls": 64,
+    "syncedItems": 30336,
+    "replyBytes": 65777597,
+    "applicationTiming": {
+      "bookmarkCalls": 79,
+      "bookmarkMs": 5291.900000065565,
+      "metadataCalls": 0,
+      "metadataMs": 0,
+      "deltaCalls": 64,
+      "deltaMs": 10791.600000113249
+    },
+    "clientTiming": {
+      "nativeMs": 15507.7209,
+      "applyMs": 3548.297799999994,
+      "commitMs": 0
+    }
+  },
+  "recoveredQueries": [
+    {
+      "durationMs": 45147.6057,
+      "mode": "hybrid",
+      "degradation": null,
+      "nativeCalls": 149,
+      "deltaCalls": 147,
+      "syncedItems": 69664,
+      "replyBytes": 151086757
+    }
+  ],
+  "recoveryMs": 46347.7579,
+  "recoveryStarts": [
+    0,
+    30336
+  ],
+  "warm": {
+    "warmups": [
+      {
+        "durationMs": 2091.862500000003,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2187.9021000000066,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      }
+    ],
+    "samples": [
+      {
+        "durationMs": 2031.2207999999955,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2124.686400000006,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2003.7381999999925,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2013.2396000000008,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 3078.50529999999,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2108.0138000000006,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2215.2932999999903,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2287.8127999999997,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 4000.1809000000067,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      },
+      {
+        "durationMs": 2068.3849999999948,
+        "mode": "hybrid",
+        "degradation": null,
+        "nativeCalls": 2,
+        "deltaCalls": 0,
+        "syncedItems": 0,
+        "replyBytes": 15489
+      }
+    ],
+    "p50Ms": 2108.0138000000006,
+    "p95Ms": 4000.1809000000067
+  },
+  "metadataQuery": {
+    "durationMs": 350.894100000005,
+    "mode": "local",
+    "degradation": null,
+    "nativeCalls": 1,
+    "deltaCalls": 0,
+    "syncedItems": 0,
+    "replyBytes": 361
+  },
+  "incremental": {
+    "durationMs": 2118.695200000002,
+    "mode": "hybrid",
+    "degradation": null,
+    "nativeCalls": 3,
+    "deltaCalls": 1,
+    "syncedItems": 10,
+    "replyBytes": 16705
+  },
+  "afterDeleteCounts": {
+    "documents": 9999,
+    "chunks": 99990,
+    "vectors": 99990
+  },
+  "reopenMs": 1023.0834000000032,
+  "afterRestart": {
+    "durationMs": 1414.8877999999968,
+    "mode": "hybrid",
+    "degradation": null,
+    "nativeCalls": 2,
+    "deltaCalls": 0,
+    "syncedItems": 0,
+    "replyBytes": 15489
+  },
+  "memory": {
+    "peakCombinedRssBytes": 1061310464,
+    "deltaCombinedRssBytes": 478814208,
+    "note": "sum of sampled working sets of benchmark Node + C# host + Chromium process IDs; shared pages may be counted twice; seeding excluded"
+  },
+  "maxNativeReplyBytes": 1027902,
+  "disk": {
+    "chromiumProfileBytes": 471013465,
+    "sqliteBytes": 179687424,
+    "note": "profile includes Chromium settings/caches/bookmarks/IndexedDB; SQLite sidecars recorded after connection close"
+  },
+  "gates": {
+    "resume": true,
+    "warmQuery": true,
+    "restart": true,
+    "incremental": true,
+    "memory": true,
+    "frame": true
+  },
+  "passed": true
+}

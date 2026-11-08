@@ -52,9 +52,13 @@ pnpm exec playwright test tests/e2e/save-and-review.spec.ts --reporter=line
 
 Playwright 配置先执行 `pnpm build`，再启动本地 `127.0.0.1:43173` 页面/模型夹具。每个测试使用独立临时 Chromium profile，并从 `.output/chrome-mv3` 加载扩展。`siftmark.test` 映射到环回地址；测试不得依赖真实供应商、API Key 或外网。
 
+安装生命周期测试以同进程 HKCU 重定向执行真实脚本，不修改用户浏览器注册。固定 10,000 收藏、100,000 分块的应用链路基准使用 `node scripts/benchmark-knowledge-pipeline.mjs`；它是独立性能门禁，数据播种耗时较长，不放入普通 Vitest。首次同步曾通过，但最终复验超时，不能用功能测试通过代替规模性能通过。细节与待人工项见[规格验收清单](reports/2026-11-08-spec-acceptance.md)。
+
+断点恢复使用同一脚本的 `--resume` 模式，输出独立报告，验证连接中断、进程重启及已落盘页面零重传。后端 SQLite 缓存由 user_version 1 自动迁移至 2，扩展 Schema 11 保持不变。恢复前重新鉴权，只有完整目标 revision 才允许查询；原单次首次同步 60 秒门禁继续独立记录。实测与最终回归见[恢复验收](reports/2026-11-08-knowledge-sync-recovery.md)。
+
 ## 数据库与迁移
 
-数据库名为 `siftmark`，当前 Schema 版本为 4。新增或修改表时：
+数据库名为 `siftmark`，当前 Schema 版本为 11。版本 9 新增外部请求记录，版本 10 新增批量方案；版本 11 新增正文、分块、向量、删除同步和状态五张知识库表。旧版本声明保持不变。新增或修改表时：
 
 1. 更新 `src/storage/schema.ts` 类型。
 2. 在 `src/storage/migrations.ts` 增加版本和索引定义，不重写旧版本。

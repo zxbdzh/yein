@@ -18,6 +18,19 @@ const profile: ModelProfile = {
 };
 
 describe('EmbeddingSemanticSearch', () => {
+  it('forwards caller cancellation into query embedding', async () => {
+    const embed = vi.fn().mockResolvedValue([[1, 0]]);
+    const adapter: AiAdapter = { protocol: 'openai-chat', analyze: vi.fn(), testConnection: vi.fn(), embed };
+    const vectors = { query: vi.fn().mockResolvedValue([]) } as unknown as VectorSearch;
+    const controller = new AbortController();
+    const service = new EmbeddingSemanticSearch(profile, adapter, vectors, () => []);
+
+    await service.search({ text: '学习资料', filters: {} }, controller.signal);
+
+    expect(embed).toHaveBeenCalledWith(profile, ['学习资料'], controller.signal);
+    expect(embed.mock.calls[0]?.[2]).toBe(controller.signal);
+  });
+
   it('redacts the query immediately before the embedding adapter call', async () => {
     const embed = vi.fn().mockResolvedValue([[1, 0]]);
     const adapter = {

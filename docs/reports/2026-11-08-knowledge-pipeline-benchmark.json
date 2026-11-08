@@ -1,0 +1,61 @@
+{
+  "configuration": {
+    "documents": 10000,
+    "chunks": 100000,
+    "dimensions": 384,
+    "seed": 85948945,
+    "queries": 10,
+    "warmup": 2,
+    "firstSyncGateMs": 60000,
+    "warmP95GateMs": 5000,
+    "incrementalGateMs": 10000,
+    "combinedRssDeltaGateBytes": 1610612736
+  },
+  "environment": {
+    "node": "v22.22.0",
+    "os": "win32 10.0.26200 x64",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "logicalCpus": 32,
+    "browser": "151.0.7922.34"
+  },
+  "scope": "real Chromium IndexedDB/bookmarks + production application/bridge + real C# host/named pipe + SDK + SQLite; native browser registration replaced by a Playwright binding; controlled embeddings, no network",
+  "fixture": {
+    "counts": {
+      "documents": 10000,
+      "chunks": 100000,
+      "vectors": 100000,
+      "bookmarks": 10000
+    },
+    "seedMs": 257482.60000002384,
+    "originalUtf8Bytes": 98500008
+  },
+  "coldStartMs": 1116.5395999999996,
+  "baselineCombinedRssBytes": 585146368,
+  "firstSync": {
+    "durationMs": 68518.636,
+    "mode": "keyword",
+    "degradation": "vector_backend_unavailable",
+    "nativeCalls": 205,
+    "deltaCalls": 203,
+    "syncedItems": 96222,
+    "replyBytes": 208645019,
+    "applicationTiming": {
+      "bookmarkCalls": 218,
+      "bookmarkMs": 15345.09999999404,
+      "metadataCalls": 0,
+      "metadataMs": 0,
+      "deltaCalls": 203,
+      "deltaMs": 34338.69999977946
+    },
+    "clientTiming": {
+      "nativeMs": 47351.153500000015,
+      "applyMs": 10994.376799999973,
+      "commitMs": 0
+    }
+  },
+  "passed": false,
+  "failure": {
+    "message": "First sync degraded; skip repeated full-sync attempts\n\u001b[32mactual\u001b[39m \u001b[31mexpected\u001b[39m\n\n\u001b[39m'\u001b[39m\u001b[32mk\u001b[39m\u001b[32me\u001b[39m\u001b[31mh\u001b[39m\u001b[39my\u001b[39m\u001b[32mw\u001b[39m\u001b[32mo\u001b[39m\u001b[31mb\u001b[39m\u001b[39mr\u001b[39m\u001b[31mi\u001b[39m\u001b[39md\u001b[39m\u001b[39m'\u001b[39m\n",
+    "stack": "AssertionError [ERR_ASSERTION]: First sync degraded; skip repeated full-sync attempts\n\u001b[32mactual\u001b[39m \u001b[31mexpected\u001b[39m\n\n\u001b[39m'\u001b[39m\u001b[32mk\u001b[39m\u001b[32me\u001b[39m\u001b[31mh\u001b[39m\u001b[39my\u001b[39m\u001b[32mw\u001b[39m\u001b[32mo\u001b[39m\u001b[31mb\u001b[39m\u001b[39mr\u001b[39m\u001b[31mi\u001b[39m\u001b[39md\u001b[39m\u001b[39m'\u001b[39m\n\n    at file:///F:/github/Siftmark/scripts/benchmark-knowledge-pipeline.mjs:317:10"
+  }
+}

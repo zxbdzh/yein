@@ -95,6 +95,8 @@ pnpm zip            # 打包发布产物
 - [用户指南](docs/user-guide.md) · [开发指南](docs/development.md) · [架构说明](docs/architecture.md)
 - [收藏 Agent 设计](docs/design/2026-08-11-capture-agent.md) · [模型协议](docs/model-protocols.md)
 - [备份与恢复](docs/backup-and-restore.md) · [权限与隐私](docs/privacy-and-permissions.md)
+- [外部 AI / MCP 安装与使用](docs/mcp.md)：可选 Windows 本机组件，按目录授权的收藏检索与单条管理
+- [正文知识库](docs/knowledge.md)：可选正文保存、分块引用与本机向量检索
 - [性能基线](docs/testing/performance-baseline.md) · [Chrome 人工验收](docs/testing/manual-chrome.md) · [Edge 人工验收](docs/testing/manual-edge.md)
 
 ## 许可

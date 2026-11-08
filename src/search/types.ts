@@ -1,4 +1,5 @@
 import type { Confidence, HealthStatus } from '../storage/types';
+import type { RerankInfo } from './reranking/search-reranker';
 
 export interface SearchDocument {
   bookmarkId: string;
@@ -26,4 +27,4 @@ export interface SearchFilters {
 }
 
 export interface SearchQuery { text: string; filters: SearchFilters; limit?: number }
-export interface SearchResult { bookmarkId: string; score: number; title: string; url: string; mode: 'local' | 'semantic' | 'fused' }
+export interface SearchResult { bookmarkId: string; score: number; title: string; url: string; mode: 'local' | 'semantic' | 'fused'; ranking?: RerankInfo }

@@ -1,4 +1,5 @@
 import type { SiftmarkDatabase } from '../storage/database';
+import { RERANK_SETTINGS_KEY } from '../search/reranking/settings';
 
 export type ResetScope =
   | 'cache-thumbnails'
@@ -38,6 +39,7 @@ export interface ResetExecutionOptions {
 export const RESET_CONFIRMATION_PHRASE = '重置 Siftmark';
 const encoder = new TextEncoder();
 const modelConfigurationKeys = [
+  RERANK_SETTINGS_KEY,
   'siftmark.ai.profiles.v1',
   'siftmark.settings.profile-assignments.v1',
   'siftmark.settings.sleep-review.v1',
@@ -64,6 +66,13 @@ const tableLabels: Record<string, string> = {
   bookmarkMetadata: '书签元数据',
   thumbnails: '缩略图缓存',
   operationLog: '操作历史',
+  externalRequests: '外部 AI 请求记录',
+  externalPlans: '外部 AI 批量方案',
+  knowledgeDocuments: '知识库正文',
+  knowledgeChunks: '知识库片段',
+  knowledgeVectors: '知识库向量',
+  knowledgeTombstones: '知识库删除同步记录',
+  knowledgeState: '知识库索引状态',
   tasks: '后台任务',
   searchIndex: '搜索索引',
   notifications: '通知记录',

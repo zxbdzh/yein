@@ -7,6 +7,8 @@ import type { TaskRepository } from '../tasks/task-repository';
 import type { DurableTask } from '../tasks/types';
 import type { ImportPlan } from './import-plan';
 import type { ImportNode } from './types';
+import { EXTERNAL_SETTINGS_KEY } from '../external/contracts';
+import { KNOWLEDGE_SETTINGS_KEY } from '../knowledge/settings';
 
 const RECOVERY_LIMIT = 5;
 
@@ -196,8 +198,11 @@ export async function applyImportPlan(
       const settings = Object.fromEntries(
         Object.entries(input.plan.graph.settings).filter(
           ([key]) =>
-            key !== 'siftmark.ai.profiles.v1' ||
-            input.plan.graph.keyPresence === 'encrypted'
+            // 导入内容不能恢复其他安装的 AI 访问授权，即使备份本身已加密。
+            key !== EXTERNAL_SETTINGS_KEY &&
+            key !== KNOWLEDGE_SETTINGS_KEY &&
+            (key !== 'siftmark.ai.profiles.v1' ||
+              input.plan.graph.keyPresence === 'encrypted')
         )
       );
       if (input.plan.graph.history.length > 0) {

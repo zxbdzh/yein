@@ -1,6 +1,6 @@
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 11;
 
-export const schemaStores = {
+export const versionEightStores = {
   organizationReviews: '&id, state, updatedAt',
   bookmarkMetadata: '&bookmarkId, updatedAt, confidence, health',
   thumbnails: '&bookmarkId, hash, createdAt, lastAccessedAt',
@@ -22,8 +22,25 @@ export const schemaStores = {
   capturePreferences: '&id, kind, domain, updatedAt'
 } as const;
 
+export const versionNineStores = {
+  ...versionEightStores,
+  externalRequests: '&id, clientId, operationId, state, createdAt'
+} as const;
+export const versionTenStores = {
+  ...versionNineStores,
+  externalPlans: '&id, clientId, state, updatedAt'
+} as const;
+export const schemaStores = {
+  ...versionTenStores,
+  knowledgeDocuments: '&bookmarkId, url, updatedAt',
+  knowledgeChunks: '&id, bookmarkId, [bookmarkId+documentVersion], *tokens',
+  knowledgeVectors: '&id, chunkId, bookmarkId, spaceKey, [spaceKey+revision]',
+  knowledgeTombstones: '++id, spaceKey, [spaceKey+revision]',
+  knowledgeState: '&id'
+} as const;
+
 export const initialSchemaStores = {
-  ...schemaStores,
+  ...versionEightStores,
   searchIndex: '&bookmarkId, embeddingProfile, vectorVersion'
 } as const;
 
