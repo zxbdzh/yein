@@ -207,6 +207,23 @@ describe('recall search', () => {
     expect(search(state, '离线画流程图', 'all')).toEqual([]);
   });
 
+  it('rejects explicitly unsupported operations in both the original and expanded results', () => {
+    const target = page('Batch offline background removal');
+    const mixed = page('Background remover', { description: 'No batch online. Supports batch processing offline.' });
+    const negative = [
+      page('Batch background remover', { description: 'Not available offline' }),
+      page('移除背景', { note: '批量处理，不支持离线' }),
+      page('Background remover', { description: 'Offline only, no batch processing' }),
+      page('离线去背景', { description: '暂不支持批量' }),
+      page('Offline background remover', { description: 'Does not support batch editing' })
+    ];
+    for (const extra of [[], ['background remover']]) {
+      const hits = search(library([...negative, target, mixed]), '批量离线抠图', 'all', extra);
+      expect(hits).toHaveLength(2);
+      expect(hits).toEqual(expect.arrayContaining([target, mixed]));
+    }
+  });
+
   it('keeps constraints and distinctive words when reformulating a spoken request', () => {
     const state = library([
       page('Online Photo Editor'), page('Offline Photo Editor'), page('Online Photo Editor Guide'),
