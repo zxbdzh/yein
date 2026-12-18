@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   clearSummaries,
   getSettings,
@@ -19,34 +19,79 @@ export default function App() {
   const [excluded, setExcluded] = useState('');
   const [model, setModel] = useState<ModelSettings>({ endpoint: '', model: '', apiKey: '' });
   const [notice, showNotice] = useState<{ area: string; message: string }>();
+  const shown = useRef({ history: false, summary: false });
+  const mounted = useRef(true);
+  // 自己操作起止和每次同步都推进序号，在途的过期同步结果直接丢弃；操作进行中同步不落地。
+  const busy = useRef(0);
+  const version = useRef(0);
+
   function setNotice(area: string, message: string) {
     showNotice({ area, message });
   }
   function status(area: string) {
     return notice?.area === area && <p className="note" role="status">{notice.message}</p>;
   }
+  function show(history: boolean, summary: boolean) {
+    const changed = shown.current.history !== history || shown.current.summary !== summary;
+    shown.current = { history, summary };
+    setHistoryEnabled(history);
+    setSummaryEnabled(summary);
+    return changed;
+  }
 
   useEffect(() => {
-    let alive = true;
+    mounted.current = true;
+    const mine = ++version.current;
     void getSettings()
       .then((settings) => {
-        if (!alive) return;
-        setHistoryEnabled(settings.historyEnabled);
-        setSummaryEnabled(settings.summary.enabled);
+        if (!mounted.current) return;
         setExcluded(settings.summary.excludedDomains.join('\n'));
         setModel(settings.model);
+        // 开关只在自己操作之前可信，避免覆盖更新的结果。
+        if (mine === version.current) show(settings.historyEnabled, settings.summary.enabled);
       })
-      .catch(() => setNotice('history', '读取设置失败'));
+      .catch(() => {
+        if (mounted.current && mine === version.current) setNotice('history', '读取设置失败');
+      });
+
+    // 只同步两个开关：域名和模型输入可能是未保存的草稿，外部撤权不该清掉。
+    async function syncSwitches() {
+      const started = ++version.current;
+      try {
+        const settings = await getSettings();
+        if (!mounted.current || busy.current || started !== version.current) return;
+        // 外部改了权限后旧的“已开启”提示会误导，只在开关真的变了时清掉。
+        if (show(settings.historyEnabled, settings.summary.enabled)) showNotice(undefined);
+      } catch {
+        // 读不到就保持现状，避免把真实权限显示错。
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') return;
+      void syncSwitches();
+    };
+    chrome.permissions.onAdded.addListener(syncSwitches);
+    chrome.permissions.onRemoved.addListener(syncSwitches);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
     return () => {
-      alive = false;
+      mounted.current = false;
+      // 当前 @types/chrome 对这两个标准事件只声明了 addListener。
+      type PermissionEvent = chrome.events.Event<() => void>;
+      (chrome.permissions.onAdded as PermissionEvent).removeListener(syncSwitches);
+      (chrome.permissions.onRemoved as PermissionEvent).removeListener(syncSwitches);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
     };
   }, []);
 
   async function toggleHistory(enabled: boolean) {
+    version.current++;
+    busy.current++;
     try {
       const granted = await setHistory(enabled);
-      setHistoryEnabled(granted);
-      if (!granted) setSummaryEnabled(false);
+      if (!mounted.current) return;
+      show(granted, granted ? summaryEnabled : false);
       setNotice('history',
         granted === enabled
           ? enabled
@@ -55,20 +100,28 @@ export default function App() {
           : granted ? '未能收回授权，仍会搜索浏览历史' : '未获得授权，仍只搜书签和已开标签'
       );
     } catch {
-      setNotice('history', '无法更改历史授权');
+      if (mounted.current) setNotice('history', '无法更改历史授权');
+    } finally {
+      busy.current--;
+      version.current++;
     }
   }
 
   async function saveSummarySettings(enabled: boolean) {
     const next: SummarySettings = { enabled, excludedDomains: parseDomains(excluded) };
+    version.current++;
+    busy.current++;
     try {
       // 开启时会在这次点击里申请权限，等待其他操作会失去用户手势。
       await saveSummary(next);
-      setSummaryEnabled(enabled);
-      if (enabled) setHistoryEnabled(true);
+      if (!mounted.current) return;
+      show(enabled || historyEnabled, enabled);
       setNotice('summary', enabled === summaryEnabled ? '已保存排除网站' : enabled ? '已开启本机简述' : '已关闭并清除本机简述');
     } catch (error) {
-      setNotice('summary', error instanceof Error ? error.message : '保存简述设置失败');
+      if (mounted.current) setNotice('summary', error instanceof Error ? error.message : '保存简述设置失败');
+    } finally {
+      busy.current--;
+      version.current++;
     }
   }
 
@@ -76,9 +129,9 @@ export default function App() {
     if (!window.confirm('清除全部本机简述？清除后无法恢复。')) return;
     try {
       await clearSummaries();
-      setNotice('summary', '已清除全部本机简述');
+      if (mounted.current) setNotice('summary', '已清除全部本机简述');
     } catch {
-      setNotice('summary', '清除简述失败');
+      if (mounted.current) setNotice('summary', '清除简述失败');
     }
   }
 
@@ -90,10 +143,11 @@ export default function App() {
     };
     try {
       await saveModel(trimmed);
+      if (!mounted.current) return;
       setModel(trimmed);
       setNotice('model', trimmed.endpoint || trimmed.model || trimmed.apiKey ? '已保存模型配置' : '已删除模型配置');
     } catch (error) {
-      setNotice('model', error instanceof Error ? error.message : '保存模型配置失败');
+      if (mounted.current) setNotice('model', error instanceof Error ? error.message : '保存模型配置失败');
     }
   }
 
