@@ -151,8 +151,9 @@ button.primary {
 }
 
 .note {
-  margin: 18px 0 0;
-  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  padding: 4px 10px;
   border-left: 2px solid var(--accent);
   color: var(--fg2);
   font-size: 13px;

@@ -233,10 +233,24 @@ mark {
   align-items: center;
   justify-content: flex-end;
   gap: 4px 14px;
+  max-width: 100%;
+}
+
+.terms {
+  max-width: 310px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.syn .chip {
+  flex: none;
 }
 
 .syn {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 8px;
 }
@@ -401,7 +415,7 @@ mark {
 
 .more dl {
   display: grid;
-  grid-template-columns: 38px 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 12px;
   margin: 0;
   padding-left: 12px;
@@ -433,6 +447,7 @@ mark {
 
 .e1 {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 14.5px;
   font-weight: 600;
 }
@@ -445,6 +460,9 @@ mark {
 
 .note {
   flex: none;
+  overflow-wrap: anywhere;
+  max-height: 72px;
+  overflow: auto;
   margin: 0;
   padding: 6px 18px;
   border-top: 1px solid var(--line);

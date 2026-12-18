@@ -58,11 +58,12 @@ describe('2.0 搜索弹窗', () => {
     });
     vi.mocked(client.search).mockImplementation((_state, query, _range, extra) => {
       if (!query) return pages.filter((page) => page.tabId !== undefined);
-      return extra.length ? pages : pages.slice(0, 1);
+      return extra?.length ? pages : pages.slice(0, 1);
     });
     vi.mocked(client.expandLocal).mockReturnValue([]);
     vi.mocked(client.openPage).mockResolvedValue(undefined);
     vi.mocked(client.openShortcuts).mockResolvedValue(undefined);
+    vi.mocked(client.openSettings).mockResolvedValue(undefined);
     vi.mocked(client.setHistory).mockResolvedValue(true);
     vi.mocked(client.expandModel).mockResolvedValue([]);
   });
@@ -88,6 +89,18 @@ describe('2.0 搜索弹窗', () => {
     expect(client.openPage).toHaveBeenLastCalledWith(pages[0], true);
   });
 
+  it('能进入设置，选字或移动插入点时保留方向键', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '设置' }));
+    expect(client.openSettings).toHaveBeenCalledOnce();
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '离线抠图' } });
+    input.setSelectionRange(0, 2);
+    expect(fireEvent.keyDown(input, { key: 'ArrowDown' })).toBe(true);
+    input.setSelectionRange(2, 2);
+    expect(fireEvent.keyDown(input, { key: 'ArrowRight' })).toBe(true);
+    expect(screen.queryByText('来源')).not.toBeInTheDocument();
+  });
   it('输入法组字时的回车不打开网页', () => {
     render(<App />);
     const input = screen.getByRole('textbox', { name: '搜索' });
@@ -152,6 +165,7 @@ describe('2.0 搜索弹窗', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     expect(client.expandModel).toHaveBeenCalledTimes(1);
+    expect(input).toHaveFocus();
     expect(screen.getByRole('button', { name: '取消' })).toBeVisible();
 
     fireEvent.keyDown(input, { key: 'Enter' });

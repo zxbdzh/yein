@@ -4,6 +4,7 @@ import {
   expandLocal,
   expandModel,
   openPage,
+  openSettings,
   openShortcuts,
   search,
   setHistory,
@@ -240,6 +241,7 @@ export default function App() {
   }
 
   function toggleModel() {
+    inputRef.current?.focus();
     if (modelTerms) {
       setModelTerms(undefined);
       resetSelection();
@@ -264,12 +266,12 @@ export default function App() {
     modelAbort.current = controller;
     setModelConfirm(false);
     setModelBusy(true);
+    inputRef.current?.focus();
     setNotice('');
     try {
       const terms = await expandModel(text, controller.signal);
       if (run !== modelRun.current) return;
-      setModelTerms(terms);
-      resetSelection();
+      if (terms.length) setModelTerms(terms);
       setNotice(terms.length ? `已在本机加搜 ${terms.join('、')}` : '模型没有给出新说法，原有结果不变');
     } catch {
       // 失败或撤销都保留原有结果。
@@ -288,7 +290,7 @@ export default function App() {
           ? want
             ? '已授权浏览历史'
             : '已收回浏览历史'
-          : '未获得历史授权，仍可搜书签和标签页'
+          : granted ? '未能收回授权，仍会搜索浏览历史' : '未获得历史授权，仍可搜书签和标签页'
       );
     } catch {
       setNotice('无法更改历史授权');
@@ -318,6 +320,7 @@ export default function App() {
       !!input && inInput && input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
     const atStart = !!input && inInput && input.selectionStart === 0 && input.selectionEnd === 0;
     const current = pages[active];
+    if (inInput && !atStart && !atEnd && event.key.startsWith('Arrow')) return;
     if (event.key === 'ArrowDown') {
       move(1);
       event.preventDefault();
@@ -366,6 +369,7 @@ export default function App() {
             ref={inputRef}
             type="text"
             value={query}
+            maxLength={500}
             placeholder="搜索打开过的网页"
             autoComplete="off"
             spellCheck={false}
@@ -400,20 +404,20 @@ export default function App() {
           {!state
             ? '正在读取标签和书签…'
             : !text
-              ? '最近切换过的标签'
+              ? <><span>最近切换过的标签</span>{!state.historyEnabled && ' · 搜书签和标签页'}</>
               : pages.length
                 ? <>
                     <b>{pages.length}</b> 个网页
                   </>
                 : '没有匹配的网页'}
-          {state && text && !state.historyEnabled && !localTerms && !modelTerms && '　·　仅书签和标签页'}
-          {state?.historyLoading && '　·　正在读取浏览历史…'}
-          {state?.warning && `　·　${state.warning}`}
+          {state && text && !state.historyEnabled && !localTerms && !modelTerms && ' · 仅书签和标签页'}
+          {state?.historyLoading && ' · 正在读取浏览历史…'}
+          {state?.warning && ` · ${state.warning}`}
         </span>
         <span className="ops">
           {text && suggestions.length > 0 && (
             <span className="syn">
-              {localTerms && `已加搜 ${localTerms.join('、')}`}
+              {localTerms && <span className="terms" title={localTerms.join('、')}>已加搜 {localTerms.join('、')}</span>}
               <button type="button" className="chip" onClick={toggleLocal}>
                 {localTerms ? '撤销换词' : '换个说法搜'}
               </button>
@@ -423,7 +427,7 @@ export default function App() {
             <span className="syn">
               {modelTerms && '模型换词已应用'}
               {modelBusy && '正在补搜…'}
-              {modelConfirm && !modelBusy && `会把「${text}」原文发给已配置的模型`}
+              {modelConfirm && !modelBusy && '会把本次搜索词原文发给已配置的模型'}
               {modelBusy ? (
                 <button type="button" className="chip" onClick={cancelModel}>
                   取消
@@ -433,7 +437,7 @@ export default function App() {
                   <button type="button" className="chip" onClick={() => void runModel()}>
                     发送
                   </button>
-                  <button type="button" className="chip" onClick={() => setModelConfirm(false)}>
+                  <button type="button" className="chip" onClick={cancelModel}>
                     取消
                   </button>
                 </>
@@ -452,6 +456,9 @@ export default function App() {
               </button>
             </span>
           )}
+          <button type="button" className="chip" onClick={() => void openSettings().catch(() => setNotice('无法打开设置'))}>
+            设置
+          </button>
         </span>
       </div>
 
@@ -469,6 +476,7 @@ export default function App() {
                 .join(' · ');
               const details: [string, string | undefined][] = [
                 ['简介', page.description],
+                ['其他标题', page.otherTitles?.join(' · ')],
                 ['书签说明', page.note],
                 ['来源', sources],
                 // 来路属于私人线索，收回授权后不再展示。

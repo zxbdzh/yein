@@ -18,7 +18,13 @@ export default function App() {
   const [summaryEnabled, setSummaryEnabled] = useState(false);
   const [excluded, setExcluded] = useState('');
   const [model, setModel] = useState<ModelSettings>({ endpoint: '', model: '', apiKey: '' });
-  const [notice, setNotice] = useState('');
+  const [notice, showNotice] = useState<{ area: string; message: string }>();
+  function setNotice(area: string, message: string) {
+    showNotice({ area, message });
+  }
+  function status(area: string) {
+    return notice?.area === area && <p className="note" role="status">{notice.message}</p>;
+  }
 
   useEffect(() => {
     let alive = true;
@@ -30,7 +36,7 @@ export default function App() {
         setExcluded(settings.summary.excludedDomains.join('\n'));
         setModel(settings.model);
       })
-      .catch(() => setNotice('读取设置失败'));
+      .catch(() => setNotice('history', '读取设置失败'));
     return () => {
       alive = false;
     };
@@ -40,15 +46,16 @@ export default function App() {
     try {
       const granted = await setHistory(enabled);
       setHistoryEnabled(granted);
-      setNotice(
+      if (!granted) setSummaryEnabled(false);
+      setNotice('history',
         granted === enabled
           ? enabled
             ? '已授权读取浏览历史'
             : '已收回浏览历史授权'
-          : '未获得授权，仍只搜书签和已开标签'
+          : granted ? '未能收回授权，仍会搜索浏览历史' : '未获得授权，仍只搜书签和已开标签'
       );
     } catch {
-      setNotice('无法更改历史授权');
+      setNotice('history', '无法更改历史授权');
     }
   }
 
@@ -58,9 +65,10 @@ export default function App() {
       // 开启时会在这次点击里申请权限，等待其他操作会失去用户手势。
       await saveSummary(next);
       setSummaryEnabled(enabled);
-      setNotice(enabled ? '已开启本机简述' : '已保存简述设置');
+      if (enabled) setHistoryEnabled(true);
+      setNotice('summary', enabled === summaryEnabled ? '已保存排除网站' : enabled ? '已开启本机简述' : '已关闭并清除本机简述');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : '保存简述设置失败');
+      setNotice('summary', error instanceof Error ? error.message : '保存简述设置失败');
     }
   }
 
@@ -68,9 +76,9 @@ export default function App() {
     if (!window.confirm('清除全部本机简述？清除后无法恢复。')) return;
     try {
       await clearSummaries();
-      setNotice('已清除全部本机简述');
+      setNotice('summary', '已清除全部本机简述');
     } catch {
-      setNotice('清除简述失败');
+      setNotice('summary', '清除简述失败');
     }
   }
 
@@ -83,16 +91,16 @@ export default function App() {
     try {
       await saveModel(trimmed);
       setModel(trimmed);
-      setNotice(trimmed.endpoint || trimmed.model || trimmed.apiKey ? '已保存模型配置' : '已删除模型配置');
+      setNotice('model', trimmed.endpoint || trimmed.model || trimmed.apiKey ? '已保存模型配置' : '已删除模型配置');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : '保存模型配置失败');
+      setNotice('model', error instanceof Error ? error.message : '保存模型配置失败');
     }
   }
 
   return (
     <main className="page">
       <h1>Siftmark 2.0 设置</h1>
-      <p className="lead">只影响「凭用途找回网页」。浏览器继续负责收藏和目录。</p>
+      <p className="lead">默认搜索书签和已打开的标签页。收藏和目录仍由浏览器管理。</p>
 
       <section>
         <h2>浏览历史</h2>
@@ -105,6 +113,7 @@ export default function App() {
           也搜浏览历史
         </label>
         <p className="hint">读取本机访问时间、标题、网址和来路。收回后，仅来自历史的命中和线索立即消失。</p>
+        {status('history')}
       </section>
 
       <section>
@@ -129,7 +138,8 @@ export default function App() {
             清除全部简述
           </button>
         </div>
-        <p className="hint">只保留短文字，最长 30 天；不保存正文、输入内容或截图，也不外发。</p>
+        {status('summary')}
+        <p className="hint">开启需要浏览历史和网站访问权限。仅在前台停留满 10 秒后保存主标题和短简介，最长 30 天。关闭或撤权会清除已保存的简述。</p>
       </section>
 
       <section>
@@ -169,8 +179,9 @@ export default function App() {
             删除配置
           </button>
         </div>
+        {status('model')}
         <p className="hint">
-          只有点击弹窗里的「用模型补搜」时，才会把当次搜索词发给这个地址。三项留空保存即删除配置。
+          使用兼容 OpenAI 的地址，完整路径以 /chat/completions 结尾。仅主动确认补搜时发送当次搜索词。密钥仅存本机，未额外加密。
         </p>
       </section>
 
@@ -184,11 +195,6 @@ export default function App() {
         <p className="hint">把唤起搜索的按键设为 Ctrl+Shift+K。已有的绑定不会被改动。</p>
       </section>
 
-      {notice && (
-        <p className="note" role="status" aria-live="polite">
-          {notice}
-        </p>
-      )}
     </main>
   );
 }

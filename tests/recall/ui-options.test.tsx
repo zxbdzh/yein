@@ -104,7 +104,7 @@ describe('2.0 设置页', () => {
     expect(history).toBeChecked();
 
     fireEvent.click(history);
-    await screen.findByText('未获得授权，仍只搜书签和已开标签');
+    await screen.findByText('未能收回授权，仍会搜索浏览历史');
     expect(client.setHistory).toHaveBeenCalledWith(false);
     expect(history).toBeChecked();
   });
