@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { version } from './package.json';
 
 const extensionIcons = {
   16: 'icons/siftmark-16.png',
@@ -11,6 +12,16 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   entrypointsDir: 'v2/entrypoints',
   hooks: {
+    // 解压包同路径覆盖后，Chromium 冷启动可能继续运行缓存的同名旧后台。
+    'entrypoints:resolved': (wxt, entries) => {
+      if (wxt.config.command !== 'build') return;
+      const background = entries.find(entry => entry.type === 'background');
+      if (background) background.name = `background-${version}`;
+    },
+    // 回退测试仍会编译旧界面。只保留其路径类型，不向 2.0 产物复制这些文件。
+    'prepare:publicPaths': (_, paths) => {
+      paths.push('manager.html', 'sidepanel.html', 'siftmark-windows-mcp.zip');
+    },
     // 旧版打包可能在 public 中留下更新器和本机客户端，白名单阻止它们进入 2.0。
     'build:publicAssets': (_, files) => {
       const required = new Set([...Object.values(extensionIcons), '_locales/zh_CN/messages.json']);

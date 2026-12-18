@@ -4,6 +4,8 @@ import { openExtensionPage } from './helpers/extension-pages';
 test('starts the search action with no default page access, history or legacy jobs', async ({ context, extensionId }) => {
   const popup = await openExtensionPage(context, extensionId, 'popup.html');
   const manifest = await popup.evaluate(() => chrome.runtime.getManifest());
+  expect(manifest.background).toMatchObject({ service_worker: `background-${manifest.version}.js` });
+  expect((await popup.evaluate(() => chrome.permissions.getAll())).origins).toEqual([]);
   expect(manifest.action?.default_popup).toBe('popup.html');
   expect(manifest.commands?._execute_action?.suggested_key?.default).toBe('Ctrl+Shift+K');
   expect(manifest.optional_permissions).toContain('history');
