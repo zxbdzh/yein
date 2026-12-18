@@ -13,7 +13,9 @@ export default defineConfig({
   hooks: {
     // 旧版打包可能在 public 中留下更新器和本机客户端，白名单阻止它们进入 2.0。
     'build:publicAssets': (_, files) => {
-      const assets = files.filter(file => /^(icons|_locales)\//.test(file.relativeDest));
+      const required = new Set([...Object.values(extensionIcons), '_locales/zh_CN/messages.json']);
+      const assets = files.filter(file => required.delete(file.relativeDest.replaceAll('\\', '/')));
+      if (required.size) throw new Error('扩展缺少资源 ' + [...required].join(', '));
       files.splice(0, files.length, ...assets);
     }
   },
