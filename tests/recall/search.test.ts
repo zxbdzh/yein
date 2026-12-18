@@ -65,7 +65,9 @@ describe('recall search', () => {
     expect(search(state, '抠图', 'all')[0]?.title).toBe('rembg');
     expect(search(state, '抠图教程', 'all')[0]?.title).toBe('抠图教程');
     expect(titles(search(state, '批量离线抠图', 'all'))).toEqual(['rembg']);
-    expect(expandLocal('批量离线抠图教程')).toContain('批量离线去背景教程');
+    expect(expandLocal('批量离线抠图教程')).toContain('批量离线image cutout教程');
+    expect(expandLocal('抠图')).not.toContain('去背景');
+    expect(expandLocal('抠图')).not.toContain('remove background');
     expect(expandLocal('批量离线抠图教程').every((term) => term.startsWith('批量离线') && term.endsWith('教程'))).toBe(true);
   });
 

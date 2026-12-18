@@ -109,7 +109,7 @@ export function expandLocal(query: string): string[] {
     remainder = `${remainder.slice(0, index)}${' '.repeat(alias.length)}${remainder.slice(index + alias.length)}`;
     if (expanded.has(topic)) continue;
     expanded.add(topic);
-    for (const replacement of [...(topic.alternatives ?? []), ...topic.aliases]) {
+    for (const replacement of topic.alternatives ?? []) {
       const term = `${corrected.slice(0, index)}${replacement}${corrected.slice(index + alias.length)}`;
       if (term !== original && ![...corrections.keys()].some((typo) => contains(term, typo))) terms.add(term);
     }
