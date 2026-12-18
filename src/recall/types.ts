@@ -41,4 +41,6 @@ export interface ModelSettings {
   endpoint: string;
   model: string;
   apiKey: string;
+  /** 旧的补搜授权不包含收藏推荐。 */
+  classify?: boolean;
 }
