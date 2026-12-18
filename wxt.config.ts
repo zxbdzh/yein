@@ -9,6 +9,14 @@ const extensionIcons = {
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
+  entrypointsDir: 'v2/entrypoints',
+  hooks: {
+    // 旧版打包可能在 public 中留下更新器和本机客户端，白名单阻止它们进入 2.0。
+    'build:publicAssets': (_, files) => {
+      const assets = files.filter(file => /^(icons|_locales)\//.test(file.relativeDest));
+      files.splice(0, files.length, ...assets);
+    }
+  },
   vite: () => ({
     build: {
       // Chrome treats extension-page module preloads as a different execution world.
@@ -20,12 +28,14 @@ export default defineConfig({
     description: '__MSG_extensionDescription__',
     default_locale: 'zh_CN',
     icons: extensionIcons,
-    permissions: ['bookmarks', 'downloads', 'storage', 'tabs', 'scripting', 'contextMenus', 'alarms', 'idle', 'sidePanel', 'nativeMessaging'],
-    optional_permissions: ['notifications'],
-    host_permissions: ['<all_urls>'],
+    minimum_chrome_version: '110',
+    permissions: ['bookmarks', 'tabs', 'storage', 'favicon', 'scripting', 'alarms'],
+    optional_permissions: ['history'],
+    optional_host_permissions: ['http://*/*', 'https://*/*'],
     action: { default_title: 'Siftmark', default_icon: extensionIcons },
-    side_panel: { default_path: 'sidepanel.html' },
-    commands: { 'save-current-page': { suggested_key: { default: 'Ctrl+Shift+S', mac: 'Command+Shift+S' }, description: '保存当前页面' } },
-    incognito: 'spanning'
+    commands: {
+      _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } }
+    },
+    incognito: 'not_allowed'
   }
 });
