@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { purposeLimit, questionLimit } from '../../src/recall/save-types';
 import type { SaveChange, SavedBookmark } from '../../src/recall/save-types';
@@ -30,12 +30,14 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState('');
   const [chatting, setChatting] = useState(false);
-  const [aiPick, setAiPick] = useState<string>();
+  const history = useRef<HTMLUListElement>(null);
   const autoAsked = useRef(false);
   const editing = draft !== undefined;
-  const suggested = current.suggested?.id === current.parentId ? undefined : current.suggested;
   const ai = current.ai;
   const canAsk = ai?.status === 'ready' && !!ai.session;
+  const fromAI = !!ai?.reply;
+  const suggested = current.suggested?.id === current.parentId || (canAsk && !fromAI && !failure)
+    ? undefined : current.suggested;
 
   async function run(change: SaveChange): Promise<boolean> {
     // 上一次提交还没回来时不再发新的，避免回车连按重复提交。
@@ -45,7 +47,9 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     try {
       const next = await onEdit(change);
       // 保存用途只回普通书签，AI 会话和它给的推荐要留着继续用。
-      setCurrent(prev => ('purpose' in change ? { ...next, ai: prev.ai, suggested: next.suggested ?? prev.suggested } : next));
+      setCurrent(prev => 'purpose' in change
+        ? { ...next, created: prev.created, ai: prev.ai, suggested: prev.ai?.reply ? prev.suggested : next.suggested }
+        : { ...next, suggested: undefined });
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '保存失败，请重试');
@@ -55,7 +59,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     }
   }
 
-  async function ask(text: string) {
+  const ask = useCallback(async (text: string) => {
     const session = current.ai?.session;
     // 上一次提问还没回来时不再发新的。
     if (!session || asking) return;
@@ -63,22 +67,26 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     setFailure(undefined);
     try {
       const next = await onEdit({ ask: text, session });
-      setCurrent(next);
-      setAiPick(next.suggested?.id);
+      // 推荐和手写用途可以同时返回，互不覆盖。
+      setCurrent(prev => ({ ...prev, ai: next.ai, suggested: next.suggested }));
       setTurns(list => [...list, { question: text, reply: next.ai?.reply ?? '' }]);
     } catch (cause) {
       setFailure({ question: text, reason: cause instanceof Error ? cause.message : '请稍后再试' });
     } finally {
       setAsking(false);
     }
-  }
+  }, [current.ai?.session, asking, onEdit]);
 
   // 挂载时自动问一次推荐；失败后只由用户点重试，不自动重发。
   useEffect(() => {
     if (autoAsked.current || saved.ai?.status !== 'ready' || !saved.ai.session) return;
     autoAsked.current = true;
     void ask('');
-  }, []);
+  }, [ask, saved.ai]);
+
+  useEffect(() => {
+    if (history.current) history.current.scrollTop = history.current.scrollHeight;
+  }, [turns, chatting]);
 
   // 只有保存成功才收起输入框，失败或中途移动文件夹都留着草稿。
   async function commit(value: string) {
@@ -92,13 +100,13 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   // 只有用户点按钮才移动；AI 给的推荐带上会话，本机推荐不带。
   function move() {
     if (!suggested) return;
-    const session = aiPick === suggested.id ? current.ai?.session : undefined;
+    const session = fromAI ? current.ai?.session : undefined;
     void run(session ? { moveTo: suggested.id, session } : { moveTo: suggested.id });
   }
 
   function send() {
     const text = question.trim();
-    if (!text) return;
+    if (!text || asking || busy) return;
     setQuestion('');
     void ask(text);
   }
@@ -189,7 +197,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
             onClick={move}
           >
             移到 {suggested.path}
-            <span className="se-tag">{aiPick === suggested.id ? 'AI' : '本机'}</span>
+            <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
           </button>
         )}
       </div>
@@ -215,14 +223,14 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         <>
           {asking && (
             <p className="se-note" role="status">
-              已收藏，AI 推荐中…
+              {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中…'}
             </p>
           )}
           {turns.length > 0 && (
-            <ul className="se-chat">
-              {turns.map((turn, index) => (
+            <ul className="se-chat" ref={history} aria-live="polite">
+              {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
                 <li key={index}>
-                  {turn.question && <p className="se-q">问：{turn.question}</p>}
+                  {chatting && turn.question && <p className="se-q">{turn.question}</p>}
                   <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
                 </li>
               ))}
@@ -230,7 +238,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
           )}
           {failure && (
             <p className="se-error" role="alert">
-              AI 未成功：{failure.reason}
+              暂时没拿到 AI 建议。{failure.reason}
               <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
                 重试
               </button>
@@ -252,7 +260,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
                   onChange={(event) => setQuestion(event.target.value)}
                   onKeyDown={onQuestionKeyDown}
                 />
-                <button type="button" className="se-btn" disabled={asking} onClick={send}>
+                <button type="button" className="se-btn" disabled={asking || busy || !question.trim()} onClick={send}>
                   发送
                 </button>
               </>

@@ -183,7 +183,7 @@ describe('收藏编辑器', () => {
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ ask: '能不能放设计？', session: 's1' }));
     expect(await screen.findByText('改放设计')).toBeVisible();
     expect(screen.getByText('先放工具')).toBeVisible();
-    expect(screen.getByText('问：能不能放设计？')).toBeVisible();
+    expect(screen.getByText('能不能放设计？')).toBeVisible();
     expect(screen.queryByRole('button', { name: /移到 工具\/图片/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /移到 设计\/灵感/ }));
@@ -215,7 +215,7 @@ describe('收藏编辑器', () => {
     renderEditor({ ai: ready }, onEdit);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('AI 未成功');
+    expect(alert).toHaveTextContent('暂时没拿到 AI 建议');
     expect(alert).toHaveTextContent('模型超时');
     expect(onEdit).toHaveBeenCalledTimes(1);
 
@@ -242,7 +242,7 @@ describe('收藏编辑器', () => {
   it('保存用途后仍保留 AI 会话和推荐', async () => {
     const onEdit = vi.fn()
       .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '放工具/图片' }, suggested: { id: '9', path: '工具/图片' } })
-      .mockResolvedValueOnce({ ...base, purpose: '离线抠图' });
+      .mockResolvedValueOnce({ ...base, purpose: '离线抠图', suggested: { id: '10', path: '本机目录' } });
     renderEditor({ ai: ready }, onEdit);
     expect(await screen.findByText('放工具/图片')).toBeVisible();
 
@@ -275,5 +275,26 @@ describe('收藏编辑器', () => {
     });
     expect(await screen.findByText('放工具/图片')).toBeVisible();
     expect(screen.getByRole('textbox', { name: '用途' })).toHaveValue('草稿');
+  });
+
+  it('推荐等待期间可保存用途，回车不会吞掉下一条追问', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn()
+      .mockReturnValueOnce(new Promise<SavedBookmark>(resolve => { release = resolve; }))
+      .mockResolvedValueOnce({ ...base, purpose: '本地用途' });
+    renderEditor({ ai: ready }, onEdit);
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    fireEvent.change(screen.getByLabelText('用途'), { target: { value: '本地用途' } });
+    fireEvent.keyDown(screen.getByLabelText('用途'), { key: 'Enter' });
+    await screen.findByText('本地用途');
+    fireEvent.click(screen.getByRole('button', { name: '聊一聊' }));
+    const question = screen.getByLabelText('问 AI');
+    fireEvent.change(question, { target: { value: '我要按主题分' } });
+    fireEvent.keyDown(question, { key: 'Enter' });
+    expect(question).toHaveValue('我要按主题分');
+    await act(async () => { release({ ...base, ai: { ...ready, reply: '想收在哪？' } }); });
+    expect(screen.getByText('本地用途')).toBeVisible();
+    expect(screen.getByText('想收在哪？')).toBeVisible();
+    expect(onEdit).toHaveBeenCalledTimes(2);
   });
 });

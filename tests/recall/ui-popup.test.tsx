@@ -93,7 +93,7 @@ describe('2.0 搜索弹窗', () => {
     vi.mocked(saveClient.editBookmark).mockImplementation(async (_ref, change) =>
       'purpose' in change
         ? { ...saved, purpose: change.purpose }
-        : { ...saved, parentId: change.moveTo, folder: '工具/图片' }
+        : 'moveTo' in change ? { ...saved, parentId: change.moveTo, folder: '工具/图片' } : saved
     );
   });
 

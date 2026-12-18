@@ -199,7 +199,7 @@ export default function App() {
       </section>
 
       <section>
-        <h2>模型补搜</h2>
+        <h2>模型补搜与收藏推荐</h2>
         <label className="field">
           <span>接口地址</span>
           <input
@@ -233,7 +233,7 @@ export default function App() {
           收藏时让 AI 推荐目录
         </label>
         <p className="hint">
-          开启后会发送网页标题、域名和候选目录；标题不清时还会读取当前页面的 meta 简介。你主动发的追问和近期对话也会发送。只有你点选推荐，书签才会移动。
+          保存配置后，从插件收藏会向模型发送标题、域名和候选目录。标题不清时可附网页简介。追问会附上近期对话。手写用途留在本机，点「移到」才会移动书签。
         </p>
         <div className="actions">
           <button type="button" className="primary" onClick={() => void saveModelSettings(model)}>

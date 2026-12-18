@@ -211,8 +211,9 @@ export default function App() {
     if (!saved) throw new Error('没有可编辑的收藏');
     const { id, url, parentId } = saved;
     const next = await editBookmark({ id, url, parentId }, change);
+    if ('ask' in change) return next;
     // 关闭或切换收藏后，迟到的保存结果不能重新打开旧编辑器。
-    setSaved(latest => latest === saved ? next : latest);
+    setSaved(latest => latest === saved ? { ...next, ai: saved.ai } : latest);
     return next;
   }
 
@@ -543,7 +544,7 @@ export default function App() {
       {saved && (
         <div className="save-slot">
           <SaveEditor
-            key={saved.id}
+            key={saved.ai?.session ?? saved.id}
             saved={saved}
             onEdit={editSaved}
             onClose={() => {
