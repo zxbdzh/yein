@@ -57,6 +57,18 @@ describe('recall search', () => {
     expect(expandLocal('democracy')).toEqual([]);
   });
 
+  it('finds a partially typed name from its beginning without expanding partial aliases', () => {
+    const state = library([
+      page('Squoosh'), page('danielgatis/rembg'), page('PhotoRoom'),
+      page('摄影教程', { url: 'https://photo.example.test/' }), page('Democracy'), page('Ocracoke')
+    ]);
+    expect(titles(search(state, 'squo', 'all'))).toEqual(['Squoosh']);
+    expect(titles(search(state, 'REMb', 'all'))).toEqual(['danielgatis/rembg']);
+    expect(titles(search(state, 'photo', 'all'))).toEqual(['PhotoRoom', '摄影教程']);
+    expect(search(state, 'ocr', 'all')).toEqual([]);
+    expect(search(state, 'other', 'all', ['squo'])).toEqual([]);
+  });
+
   it('prioritizes tools for a task and tutorials for a tutorial request, preserving constraints', () => {
     const state = library([
       page('抠图教程', { visitCount: 1_000_000, tabId: 7 }),

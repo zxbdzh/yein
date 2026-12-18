@@ -58,7 +58,7 @@ function isWordCharacter(value: string): boolean {
     && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(value);
 }
 
-function termIndex(text: string, term: string): number {
+function termIndex(text: string, term: string, prefix = false): number {
   const wordAt = (value: string, index: number) => {
     const unit = value.charCodeAt(index);
     const code = value.codePointAt(unit >= 0xdc00 && unit <= 0xdfff ? index - 1 : index);
@@ -67,7 +67,7 @@ function termIndex(text: string, term: string): number {
   let index = text.indexOf(term);
   if (index === -1) return -1;
   const startsWord = wordAt(term, 0);
-  const endsWord = wordAt(term, term.length - 1);
+  const endsWord = !prefix && wordAt(term, term.length - 1);
   while (index !== -1) {
     if ((!startsWord || !wordAt(text, index - 1))
       && (!endsWord || !wordAt(text, index + term.length))) return index;
@@ -151,12 +151,14 @@ function prepareQuery(text: string) {
   return { text, matchedTopics, requiredQualifiers, tutorial, words };
 }
 
-function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>): number {
-  const weight = (terms: string[]) => Math.max(0, ...fields.map((field) => (
-    terms.some((term) => contains(field.text, term)) ? field.weight : 0
+function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>, typed: boolean): number {
+  const weight = (terms: string[], prefix = false) => Math.max(0, ...fields.map((field) => (
+    terms.some((term) => termIndex(field.text, term, prefix) !== -1) ? field.weight : 0
   )));
   const topicWeights = query.matchedTopics.map((topic) => weight(topic.aliases));
-  const wordWeights = query.words.map((word) => weight([word]));
+  // 只有手输末尾的英文可以没打完，工具别名、补词和限定条件仍按完整词匹配。
+  const partial = typed && /[a-z]$/.test(query.text);
+  const wordWeights = query.words.map(word => weight([word], partial && query.text.endsWith(word)));
   if ([...topicWeights, ...wordWeights].some((value) => value === 0)
     || query.requiredQualifiers.some((aliases) => weight(aliases) === 0)) return 0;
   const matches = [...topicWeights, ...wordWeights];
@@ -202,7 +204,7 @@ export function search(state: Library, query: string, range: TimeRange, extraTer
     const fields = original ? pageFields(page) : [];
     let score = original ? 0 : 1;
     if (original && original.requiredQualifiers.every((terms) => fields.some(({ text }) => terms.some((term) => contains(text, term))))) {
-      for (const variant of variants) score = Math.max(score, scorePage(fields, variant));
+      for (const variant of variants) score = Math.max(score, scorePage(fields, variant, variant === original));
     }
     if (score > 0 && original && isTutorial(fields) === original.tutorial) score += 100;
     return { page, score };
