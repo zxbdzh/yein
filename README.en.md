@@ -6,13 +6,17 @@
 
 [中文](README.md)
 
-**2.1 · Save a page with a note about what it’s for. Find it again with the same words.**
+**2.2 · Discuss a folder suggestion with AI. Only a click moves your bookmark.**
 
 </div>
 
 Click the extension or use its assigned shortcut (suggested `Ctrl+Shift+K`). Search bookmarks and open tabs together. Use the arrow keys to select a result and inspect its details, then press Enter to switch to the tab or open the page.
 
 Save the current page from the popup or use `Ctrl+Shift+S` if assigned. The context menu also saves links. The browser bookmark is saved immediately. Add a short purpose to search for later, or click the suggested folder to move the bookmark. Ignoring the suggestion leaves the bookmark in place.
+
+Folder suggestions use local data by default. To get AI suggestions, enable them separately in model settings and save. Ask why a folder fits or explain what you plan to use the page for. To revisit an existing bookmark, open its page and click the saved indicator in the popup. This requests a fresh suggestion when AI is enabled and keeps the original bookmark. Only a click on the suggested destination moves it.
+
+When enabled, saving through the extension sends the page title, domain, candidate folder paths and, for a short or generic title, the page’s own description if available. Follow-ups include your question and recent turns. Saving a link leaves the target unopened and omits the source page’s title and description. Private purpose notes, history, page bodies and screenshots stay out of the request.
 
 The shortcut and context menu use temporary access to show a prompt on the current page. If the site blocks it, open the extension to continue. You can also add a purpose to a page saved via the browser star or `Ctrl+D`. Purpose notes stay on this device until cleared or the bookmark is deleted or its URL changes. Clearing history leaves them intact.
 
