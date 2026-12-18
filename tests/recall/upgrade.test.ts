@@ -5,6 +5,8 @@ import { openSiftmarkDatabase } from '../../src/storage/database';
 import { exportNativeBackup } from '../../src/backup/native-exporter';
 import { privateValues } from '../../src/recall/private-store';
 import { watchLibrary } from '../../src/recall/library';
+import { editSaved } from '../../src/recall/quick-save';
+import { clearSummaries } from '../../src/recall/summaries';
 import { saveModel } from '../../src/recall/settings';
 import { search } from '../../src/recall/search';
 import type { Library } from '../../src/recall/types';
@@ -30,6 +32,7 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
     tabs: { query: async () => [], onUpdated: event, onRemoved: event, onActivated: event, onCreated: event },
     windows: { getCurrent: async () => ({ id: 1 }), onFocusChanged: event },
     bookmarks: {
+      get: async () => [node],
       getTree: async () => [{ id: '0', title: '', children: [{ id: '1', title: '', children: [node] }] }],
       onCreated: event, onChanged: event, onRemoved: event, onMoved: event
     },
@@ -43,7 +46,15 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
       expect(state && search(state, '书籍校订', 'all')[0]?.url).toBe(node.url);
     });
     await saveModel({ endpoint: 'https://private.test/v1/chat/completions', model: 'local-test', apiKey: '' });
-    await privateValues.put({ [node.url]: '私有网页简述' }, 'fixture');
+    await editSaved(node, { purpose: '本机排版校对稿' });
+    await privateValues.put({ [node.url]: '私有网页简述' }, 'page:' + node.url);
+    await clearSummaries();
+    expect(await privateValues.get('page:' + node.url)).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(state && search(state, '本机排版校对稿', 'all')[0]?.url).toBe(node.url);
+      expect(state && search(state, '书籍校订', 'all')[0]?.url).toBe(node.url);
+    });
+    await privateValues.put({ [node.url]: '私有网页简述' }, 'page:' + node.url);
     expect(await restored.bookmarkMetadata.get(node.id)).toEqual(metadata);
     expect(await restored.tasks.toArray()).toEqual([task]);
     const backup = await exportNativeBackup({
@@ -52,7 +63,7 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
     });
     const raw = new TextDecoder().decode(backup.files.get('data.json'));
     expect(raw).toContain('书籍校订');
-    expect(raw).not.toMatch(/private\.test|私有网页简述/);
+    expect(raw).not.toMatch(/private\.test|私有网页简述|本机排版校对稿/);
     expect(backup.data.settings).toEqual({ 'siftmark.settings.appearance.v1': { theme: 'dark' } });
   } finally {
     stop();

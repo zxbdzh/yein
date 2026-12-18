@@ -8,6 +8,9 @@ test('starts the search action with no default page access, history or legacy jo
   expect((await popup.evaluate(() => chrome.permissions.getAll())).origins).toEqual([]);
   expect(manifest.action?.default_popup).toBe('popup.html');
   expect(manifest.commands?._execute_action?.suggested_key?.default).toBe('Ctrl+Shift+K');
+  expect(manifest.commands?.['save-current-page']?.suggested_key?.default).toBe('Ctrl+Shift+S');
+  expect(manifest.permissions).toEqual(expect.arrayContaining(['activeTab', 'contextMenus']));
+  expect(manifest.web_accessible_resources?.flatMap(item => typeof item === 'string' ? item : item.resources)).toEqual(['save.html']);
   expect(manifest.optional_permissions).toContain('history');
   expect(manifest.host_permissions ?? []).toEqual([]);
   expect(manifest.content_scripts ?? []).toEqual([]);
@@ -42,4 +45,39 @@ test('finds a bookmark and returns to the exact tab without navigating it', asyn
   expect(context.pages().filter(p => p.url() === url)).toHaveLength(1);
   const [unchanged] = await options.evaluate(bookmarkId => chrome.bookmarks.get(bookmarkId), id);
   expect(unchanged).toMatchObject({ title: '临时校对工具', url });
+});
+
+test('saves a native bookmark once and finds it by its private purpose after closing the page', async ({ context, extensionId }) => {
+  const url = 'https://store.siftmark.test/editor?ref=tool#main';
+  await context.route('https://store.siftmark.test/**', route => route.fulfill({
+    contentType: 'text/html', body: '<title>Studio Canvas</title><input />'
+  }));
+  const options = await openExtensionPage(context, extensionId, 'options.html');
+  const page = await context.newPage();
+  await page.goto(url);
+  // 让目标网页保持当前标签，与从工具栏打开弹窗时相同。
+  const opened = context.waitForEvent('page');
+  await options.evaluate(() => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html'), active: false }));
+  const popup = await opened;
+  const bookmarks = () => options.evaluate(link => chrome.bookmarks.search({ url: link }), url);
+  await popup.getByRole('button', { name: '收藏此页' }).click();
+  await expect.poll(bookmarks).toHaveLength(1);
+  const [saved] = await bookmarks();
+  expect(saved).toMatchObject({ url, title: 'Studio Canvas' });
+  await popup.getByRole('button', { name: '补用途' }).click();
+  const purpose = popup.getByRole('textbox', { name: /用途/ });
+  await purpose.fill('给商品图换白底');
+  await purpose.press('Enter');
+  await expect(popup.getByText('给商品图换白底', { exact: true })).toBeVisible();
+  await popup.getByRole('button', { name: '关闭', exact: true }).click();
+  await popup.getByRole('button', { name: '已收藏', exact: true }).click();
+  await expect(popup.getByText('给商品图换白底', { exact: true })).toBeVisible();
+  await popup.close();
+  await page.close();
+
+  const search = await openExtensionPage(context, extensionId, 'popup.html');
+  await search.getByRole('textbox', { name: '搜索' }).fill('给商品图换白底');
+  await expect(search.getByText('Studio Canvas', { exact: false }).first()).toBeVisible();
+  expect(await bookmarks()).toMatchObject([{ id: saved!.id, title: 'Studio Canvas', parentId: saved!.parentId, url }]);
+  expect(await options.evaluate(() => chrome.permissions.contains({ permissions: ['history'] }))).toBe(false);
 });
