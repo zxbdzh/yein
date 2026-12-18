@@ -449,12 +449,14 @@ mark {
   margin: 0;
   overflow-wrap: anywhere;
   font-size: 14.5px;
+  line-height: 22px;
   font-weight: 600;
 }
 
 .e2 {
   margin: 6px 0 0;
   font-size: 12.5px;
+  line-height: 18px;
   color: var(--fg3);
 }
 

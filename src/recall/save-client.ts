@@ -10,7 +10,7 @@ export interface SaveTarget {
 export type SaveRequest =
   | { type: 'save-current'; target: SaveTarget }
   | { type: 'save-edit'; ref: BookmarkRef; change: SaveChange }
-  | { type: 'save-receipt'; token: string; change?: SaveChange }
+  | { type: 'save-receipt'; token: string; change?: SaveChange; dismiss?: boolean }
   | { type: 'save-pending'; tabId: number };
 
 export type SaveReply = { saved: SavedBookmark } | { error: string };

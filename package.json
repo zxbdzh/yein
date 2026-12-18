@@ -1,6 +1,6 @@
 {
   "name": "siftmark",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.15.0",

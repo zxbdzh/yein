@@ -43,12 +43,18 @@ export default defineConfig({
     icons: extensionIcons,
     // VisitItem.isLocal 从 Chrome 115 才能区分本机与跨设备访问。
     minimum_chrome_version: '115',
-    permissions: ['bookmarks', 'tabs', 'storage', 'favicon', 'scripting', 'alarms'],
+    permissions: ['bookmarks', 'tabs', 'storage', 'favicon', 'scripting', 'alarms', 'activeTab', 'contextMenus'],
+    // 只公开空的提示外壳。真实书签和用途必须通过后台校验本次操作后读取。
+    web_accessible_resources: [{ resources: ['save.html'], matches: ['http://*/*', 'https://*/*'] }],
     optional_permissions: ['history'],
     optional_host_permissions: ['http://*/*', 'https://*/*'],
     action: { default_title: 'Siftmark', default_icon: extensionIcons },
     commands: {
-      _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } }
+      _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
+      'save-current-page': {
+        suggested_key: { default: 'Ctrl+Shift+S', mac: 'Command+Shift+S' },
+        description: '收藏当前网页'
+      }
     },
     incognito: 'not_allowed'
   }
