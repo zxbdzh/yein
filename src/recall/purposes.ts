@@ -8,6 +8,7 @@ export interface Topic {
 
 const images = ['图片', '照片', '相片', '图像', '图档', 'image', 'images', 'photo', 'photos', 'picture', 'pictures', 'png', 'jpg', 'jpeg', 'webp'];
 const compress = ['压缩', '压小', '变小', '减小', '缩小', '瘦身', 'compress', 'compression', 'compressor', 'reduce size', 'reduce the size'];
+const sizeContext = ['文件', '体积', '太大', '过大', '有点大', '太占空间', 'file', 'size', 'too', 'big', 'large', 'is', 'it'];
 const edit = ['编辑', '修改', '美化', 'edit', 'editing', 'editor'];
 const merge = ['合并', '合成', '拼成', '拼接', '合到', '合在', '并成', '合为', 'merge', 'merger', 'combine', 'join'];
 const compare = ['对比', '比较', '比对', '差异', '区别', '不同', '不一样', 'diff', 'difference', 'compare', 'comparison'];
@@ -20,11 +21,11 @@ const readAloud = ['朗读', '读出', '读给', '念出', '念给', '读一读'
 // aliases 是明确叫法，parts 允许对象和操作分开出现。一个宽泛词不能单独证明网页用途。
 export const topics: Topic[] = [
   { purpose: '移除图片背景', context: ['照片', '图片', '图像', '图', '照片上', '图片上'], aliases: ['抠图', '去背景', '移除背景', '去掉背景', '去除背景', '背景移除', '背景去除', 'remove background', 'background removal', 'background remover', 'rembg', 'remove.bg'], parts: [['背景', 'background'], ['去掉', '去除', '移除', '删掉', '删除', 'remove', 'remover', 'removal']], alternatives: ['image cutout', 'transparent background'] },
-  { purpose: '压缩图片', aliases: ['图片压缩', '压缩图片', '照片压缩', 'image compression', 'compress image', 'image compressor', 'tinypng', 'tinyjpg', 'squoosh'], parts: [images, compress] },
+  { purpose: '压缩图片', context: sizeContext, aliases: ['图片压缩', '压缩图片', '照片压缩', 'image compression', 'compress image', 'image compressor', 'tinypng', 'tinyjpg', 'squoosh'], parts: [images, compress] },
   { purpose: '转换图片格式', aliases: ['图片格式转换', '图片转换', 'image converter', 'convert image', 'heic to jpg', 'webp to png'] },
   { purpose: '放大修复图片', aliases: ['图片放大', '无损放大', '照片修复', 'image upscaler', 'upscale image', 'upscayl'] },
   { purpose: '识别图片文字', context: ['图片', '照片', '图中', '图上', '文字', '字', '提取', '取出'], aliases: ['文字识别', '图片转文字', '提取文字', '提取图片文字', '识图取字', '识别文字', '图片转文本', 'ocr', 'optical character recognition', 'image to text', 'tesseract'], parts: [images, ['提取字', '取字', '识别', '文字提取', '提取', '转文字', '转成文字', '转成文本', '字转出来', 'extract text']] },
-  { purpose: '截取屏幕', aliases: ['截图', '屏幕截图', 'screenshot', 'screen capture', 'sharex'] },
+  { purpose: '截取屏幕', context: ['电脑', '屏幕', '键盘', '截取'], aliases: ['截图', '截屏', '屏幕截图', 'screenshot', 'screen capture', 'sharex'] },
   { purpose: '录制屏幕', aliases: ['录屏', '屏幕录制', 'screen recorder', 'screen recording'] },
   { purpose: '合并 PDF', aliases: ['合并pdf', 'pdf合并', '合并 pdf', 'pdf 合并', 'merge pdf', 'pdf merger'], parts: [['pdf'], merge] },
   { purpose: '拆分 PDF', aliases: ['拆分pdf', 'pdf拆分', '拆分 pdf', 'pdf 拆分', 'split pdf', 'pdf splitter'], parts: [['pdf'], ['拆分', '分开', '分割', '拆开', 'split', 'splitter']] },
@@ -33,7 +34,7 @@ export const topics: Topic[] = [
   { purpose: '转换 PDF', aliases: ['pdf转换', 'pdf 转换', 'pdf converter', 'convert pdf'] },
   { purpose: '转换文件格式', aliases: ['格式转换', '文件转换', 'file converter', 'convert files', 'cloudconvert'] },
   { purpose: '剪辑视频', aliases: ['视频剪辑', '剪辑视频', '视频裁剪', 'video editor', 'video editing', 'trim video', 'capcut', '剪映'], parts: [['视频', '影片', 'video', 'videos'], [...edit, '剪辑', '剪切', '剪短', '裁剪', 'trim']] },
-  { purpose: '压缩视频', aliases: ['视频压缩', '压缩视频', 'video compressor', 'compress video', 'handbrake'], parts: [['视频', '影片', '录像', 'video', 'videos'], compress] },
+  { purpose: '压缩视频', context: sizeContext, aliases: ['视频压缩', '压缩视频', 'video compressor', 'compress video', 'handbrake'], parts: [['视频', '影片', '录像', 'video', 'videos'], compress] },
   { purpose: '语音转文字', aliases: ['语音转文字', '语音转成文字', '音频转文字', '音频转成文字', '录音转文字', '录音转成文字', '音频转文本', '语音识别', 'speech to text', 'audio transcription', 'transcribe audio'] },
   { purpose: '文字转语音', context: ['让', '电脑', '手机', '听听', '听', '给我', '来'], aliases: ['文字转语音', '文本转语音', '文字朗读', '语音合成', 'text to speech', 'text-to-speech', 'tts'], parts: [writing, readAloud] },
   { purpose: '转录视频', aliases: ['视频转文字', '视频转录', 'video transcription', 'video to text', 'transcribe video', 'video transcript'] },
@@ -58,7 +59,7 @@ export const topics: Topic[] = [
   { purpose: '拼接图片', aliases: ['拼图工具', '拼长图', '照片拼贴', 'photo collage', 'collage maker'], parts: [images, merge] },
   { purpose: '绘制白板', context: ['手绘', '一起', '协作', '草图', '写写画画'], aliases: ['白板', '协作画板', '手绘画板', 'whiteboard', 'whiteboarding', 'white board', 'excalidraw', 'tldraw'] },
   { purpose: '查询浏览器兼容性', context: ['各个', '各种'], aliases: ['浏览器兼容性', '浏览器支持', '浏览器兼容', '兼容性表', 'browser support', 'browser compatibility', 'can i use', 'caniuse'], parts: [['浏览器', 'browser', 'browsers'], ['支不支持', '是否支持', '能不能用', '兼不兼容', '兼容性', '支持', '兼容', 'support', 'compatibility']] },
-  { purpose: '压缩 PDF', aliases: ['pdf压缩', '压缩pdf', 'compress pdf'], parts: [['pdf'], compress] },
+  { purpose: '压缩 PDF', context: sizeContext, aliases: ['pdf压缩', '压缩pdf', 'compress pdf'], parts: [['pdf'], compress] },
   { purpose: '编辑 PDF', aliases: ['pdf编辑', '编辑pdf', 'pdf editor'], parts: [['pdf'], edit] },
   { purpose: '转换动图', context: [...conversion, '变成', '做成', '视频', 'gif', '表情', '发', '到', '群', '聊天', '微信'], aliases: ['动图', '做gif', 'gif制作', 'animated gif', 'gif maker', 'gif converter', 'ezgif'], parts: [['gif'], ['制作', '生成', '转换', '视频', '转成', 'video', 'maker', 'converter']] },
   { purpose: '生成二维码', context: [...conversion, '网址', '链接', '变成', '做成', '手机', '让', '别人', '扫', '扫码'], aliases: ['二维码', '二维码生成器', 'qr code', 'qrcode', 'qr-code', 'qr generator', 'qr codes'] },
@@ -74,6 +75,7 @@ export const topics: Topic[] = [
   { purpose: '查询化学元素', context: ['元素', '化学', '周期表', '数据', '是多少', '氢', '碳', '氧', '铁', '铜', '金', '银', '铝', '锌', '钠', '氯'], aliases: ['元素周期表', '化学元素', '元素表', '原子量', '元素周期', '原子序数', 'periodic table', 'chemical elements', 'ptable'] },
   { purpose: '随机抽取', context: ['转盘', '随机', '抽一个', 'list', 'pick', 'choose', 'select', 'from', 'winner', 'name', 'names'], aliases: ['抽签', '抽奖', '随机选', '随机抽', '随机点名', '随机数', '转盘', 'random picker', 'random number', 'random name', 'wheel of names', 'random.org'], parts: [['randomly', 'random'], ['picker', 'winner', 'name', 'number', 'names']] },
   { purpose: '查看天气', aliases: ['天气', '天气预报', '气温', 'weather', 'forecast', '降雨', '下雨'] },
+  { purpose: '查菜谱', context: ['家常', '大全', '做法', '做菜', '美食'], aliases: ['菜谱', '食谱', '家常菜', 'recipe', 'recipes'] },
   { purpose: '查询地图', aliases: ['地图', '行车路线', '导航路线', 'maps', 'openstreetmap', 'map directions'] },
   { purpose: '查询词义', context: ['意思', '含义', '释义', '怎么读', '什么意思'], aliases: ['词典', '字典', '查单词', '查词', 'dictionary', 'thesaurus'], parts: [['单词', '词语', 'word'], ['意思', '含义', '释义', 'meaning', 'definition']] },
   { purpose: '计时', aliases: ['倒计时', '计时器', '秒表', 'stopwatch', 'timer', 'countdown'] },

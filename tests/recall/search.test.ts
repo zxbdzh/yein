@@ -119,6 +119,38 @@ describe('recall search', () => {
     expect(search(library([page('Screen capture'), page('IPad'), page('HTML to Markdown'), page('Email'), hit]), query, 'all')).toEqual([hit]);
   });
 
+  it.each([
+    ['照片文件太大了怎么压小呀', 'Compress photos'],
+    ['my video is too large, please compress it', 'Video Compressor'],
+    ['PDF 如何转换成 Word 啊', 'PDF to Word'],
+    ['电脑截屏按什么键', 'How to take a screenshot'],
+    ['查一下家常菜做法', 'Recipes'],
+    ['格式化并校验 JSON', 'JSON Formatter & Validator'],
+    ['validate and format JSON', 'JSON Formatter & Validator']
+  ])('matches %s without losing the requested operation', (query, title) => {
+    const hit = page(title);
+    const distractors = [page('JSON formatter'), page('JSON Validator'), page('Image resizer'), page('Word to PDF')];
+    expect(search(library([hit, ...distractors]), query, 'all')).toEqual([hit]);
+  });
+
+  it('preserves hostname tokens that resemble tool names and qualifiers', () => {
+    const tool = page('App', { url: 'https://tools.example.test/' });
+    const online = page('Home', { url: 'https://online.example.test/' });
+    const state = library([tool, online, page('Home', { url: 'https://other.example.test/' })]);
+    expect(search(state, 'tools.example.test', 'all')).toEqual([tool]);
+    expect(search(state, 'online.example.test', 'all')).toEqual([online]);
+    const unrelated = page('Remove Background', { url: 'https://other.example.test/' });
+    expect(search(library([tool, unrelated]), 'tools.example.test 抠图', 'all', ['抠图'])).toEqual([]);
+  });
+
+  it('only attributes online flowchart editing to known editor pages or explicit evidence', () => {
+    const editors = ['https://excalidraw.com/#room', 'https://app.diagrams.net/'].map(url => page('Untitled', { url }));
+    const state = library([...editors, page('Excalidraw Whiteboard'), page('Online whiteboard'), page('Flowchart editor'),
+      page('Excalidraw', { url: 'https://excalidraw.com.example.com/' }), page('Draw', { url: 'https://app.diagrams.net/help' })]);
+    expect(search(state, '在线做个流程图', 'all')).toEqual([...editors].reverse());
+    expect(search(state, '离线画流程图', 'all')).toEqual([]);
+  });
+
   it('keeps constraints and distinctive words when reformulating a spoken request', () => {
     const state = library([
       page('Online Photo Editor'), page('Offline Photo Editor'), page('Online Photo Editor Guide'),
