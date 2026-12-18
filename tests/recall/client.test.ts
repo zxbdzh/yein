@@ -42,7 +42,7 @@ it('shows the effective command and removes private descriptions on revocation e
     const update = vi.mocked(watchLibrary).mock.calls[0]![0];
     update({ historyEnabled: true, pages: [page] });
     await vi.waitFor(() => expect(states.at(-1)).toMatchObject({
-      shortcut: 'Alt+P', pages: [{ description: '仅来自简述' }]
+      shortcut: 'Alt+P', saveShortcut: 'Ctrl+Shift+S', pages: [{ description: '仅来自简述' }]
     }));
     update({ historyEnabled: false, pages: [{ ...page, history: false }] });
     expect(states.at(-1)?.pages).toEqual([{ ...page, history: false }]);

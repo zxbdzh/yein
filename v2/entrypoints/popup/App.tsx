@@ -464,7 +464,13 @@ export default function App() {
             </label>
           )}
           {!text && target && target.url !== saved?.url && (
-            <button type="button" className="chip" disabled={saving} onClick={() => void savePage()}>
+            <button
+              type="button"
+              className="chip"
+              title={bookmarked ? '查看所在目录，补充或修改用途' : state?.saveShortcut ? '收藏此页 · ' + state.saveShortcut : '收藏此页'}
+              disabled={saving}
+              onClick={() => void savePage()}
+            >
               {bookmarked ? '已收藏' : '收藏此页'}
             </button>
           )}

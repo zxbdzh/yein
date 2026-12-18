@@ -27,6 +27,7 @@ export interface Library {
 
 export interface PopupState extends Library {
   shortcut: string;
+  saveShortcut?: string;
   modelConfigured: boolean;
 }
 

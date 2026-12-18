@@ -1,5 +1,6 @@
 import { liveQuery } from 'dexie';
 import { watchLibrary } from './library';
+import { SAVE_CURRENT_PAGE_COMMAND } from '../platform/chrome/commands';
 import { modelConfigured } from './settings';
 import { getSummaries } from './summaries';
 import type { Library, PopupState } from './types';
@@ -20,6 +21,7 @@ export async function openShortcuts(): Promise<void> {
 export function watchPopup(emit: (state: PopupState) => void): () => void {
   let library: Library | undefined;
   let shortcut = '';
+  let saveShortcut = '';
   let configured = false;
   let summaries: Record<string, string> = {};
   let summarySubscription: { unsubscribe(): void } | undefined;
@@ -31,7 +33,7 @@ export function watchPopup(emit: (state: PopupState) => void): () => void {
       const description = page.history && library?.historyEnabled && summaries[page.url];
       return description ? { ...page, description } : page;
     });
-    emit({ ...library, pages, shortcut, modelConfigured: configured });
+    emit({ ...library, pages, shortcut, saveShortcut, modelConfigured: configured });
   }
 
   const stop = watchLibrary(next => {
@@ -58,6 +60,7 @@ export function watchPopup(emit: (state: PopupState) => void): () => void {
 
   void chrome.commands.getAll().then(commands => {
     shortcut = commands.find(command => command.name === '_execute_action')?.shortcut || '';
+    saveShortcut = commands.find(command => command.name === SAVE_CURRENT_PAGE_COMMAND)?.shortcut || '';
     publish();
   }).catch(() => { /* 未能确认按键时显示设置入口。 */ });
   const modelSubscription = liveQuery(modelConfigured).subscribe({
