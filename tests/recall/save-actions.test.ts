@@ -4,6 +4,12 @@ import { installSaveActions } from '../../src/recall/save-actions';
 import { editSaved, quickSave, readSaved } from '../../src/recall/quick-save';
 import type { SaveReply, SaveRequest } from '../../src/recall/save-client';
 
+vi.mock('../../src/recall/folder-chat', () => ({
+  beginChat: async (bookmark: unknown) => bookmark,
+  chatKey: (id: number) => 'folder-chat:' + id,
+  respondToChat: vi.fn()
+}));
+
 vi.mock('../../src/recall/quick-save', () => ({
   quickSave: vi.fn(), editSaved: vi.fn(), readSaved: vi.fn(), installSavedCleanup: vi.fn()
 }));
@@ -28,7 +34,9 @@ function setup(blockFrame = false) {
     tabs: { get: async () => tab, onRemoved: event(), onUpdated: event() },
     storage: { session: {
       get: async () => session, set: async (data: object) => Object.assign(session, data),
-      remove: async (key: string) => delete session[key]
+      remove: async (keys: string | string[]) => {
+        for (const key of [keys].flat()) delete session[key];
+      }
     } },
     scripting: { executeScript }
   });

@@ -7,12 +7,12 @@ import type { ModelSettings, SummarySettings } from './types';
 const modelKey = 'model';
 const historyAccess = { permissions: ['history'] };
 
-async function readModel(): Promise<ModelSettings> {
+export async function readModel(): Promise<ModelSettings> {
   const stored = await privateValues.get(modelKey);
   if (stored && typeof stored === 'object' && 'endpoint' in stored && 'model' in stored && 'apiKey' in stored) {
     const { endpoint, model, apiKey } = stored;
     if (typeof endpoint === 'string' && typeof model === 'string' && typeof apiKey === 'string') {
-      return { endpoint, model, apiKey };
+      return { endpoint, model, apiKey, ...('classify' in stored && stored.classify === true ? { classify: true } : {}) };
     }
   }
   return { endpoint: '', model: '', apiKey: '' };
@@ -51,7 +51,8 @@ export async function saveSummary(settings: SummarySettings): Promise<void> {
 }
 
 export async function saveModel(input: ModelSettings): Promise<void> {
-  const settings = { endpoint: input.endpoint.trim(), model: input.model.trim(), apiKey: input.apiKey.trim() };
+  const settings: ModelSettings = { endpoint: input.endpoint.trim(), model: input.model.trim(), apiKey: input.apiKey.trim() };
+  if (input.classify === true) settings.classify = true;
   const next = Object.values(settings).some(Boolean) ? modelOrigin(settings) : '';
   if (next && !await chrome.permissions.request({ origins: [next] })) {
     throw new Error('未获准访问模型所在的网站，原配置已保留。');

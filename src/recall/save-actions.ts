@@ -3,7 +3,8 @@ import { isWebUrl } from './bookmarks';
 import { editSaved, installSavedCleanup, quickSave, readSaved } from './quick-save';
 import type { SaveReply, SaveRequest } from './save-client';
 import { showSaveFrame } from './save-frame';
-import type { BookmarkRef, SavedBookmark } from './save-types';
+import type { BookmarkRef, SaveChange, SavedBookmark } from './save-types';
+import { beginChat, chatKey, respondToChat } from './folder-chat';
 
 const savePage = 'siftmark-save-page';
 const saveLink = 'siftmark-save-link';
@@ -77,6 +78,10 @@ async function saveFromTab(tab: chrome.tabs.Tab, link?: string) {
   await notify(tabId, tab.url, saved).catch(() => badge(tabId, '已存', '已收藏，点此查看'));
 }
 
+function changeSaved(ref: BookmarkRef, change: SaveChange) {
+  if ('ask' in change || ('moveTo' in change && 'session' in change)) return respondToChat(ref, change);
+  return editSaved(ref, change);
+}
 async function handleRequest(message: SaveRequest, sender: chrome.runtime.MessageSender): Promise<SaveReply | null> {
   if (sender.id !== chrome.runtime.id) return null;
   if (message.type === 'save-receipt') {
@@ -88,11 +93,14 @@ async function handleRequest(message: SaveRequest, sender: chrome.runtime.Messag
       return { error: '收藏提示已过期，请重新打开插件' };
     }
     if (message.dismiss) {
-      await chrome.storage.session.remove(receiptKey(tab.id));
+      await chrome.storage.session.remove([receiptKey(tab.id), chatKey(tab.id)]);
       return null;
     }
-    if (!message.change) return { saved: { ...await readSaved(entry.ref), created: entry.created } };
-    const saved = await editSaved(entry.ref, message.change);
+    if (!message.change) {
+      const saved = { ...await readSaved(entry.ref), created: entry.created };
+      return { saved: await beginChat(saved, tab) };
+    }
+    const saved = await changeSaved(entry.ref, message.change);
     if (saved.parentId !== entry.ref.parentId && (await getReceipt(tab.id))?.token === entry.token) {
       entry.ref.parentId = saved.parentId;
       await chrome.storage.session.set({ [receiptKey(tab.id)]: entry });
@@ -100,11 +108,12 @@ async function handleRequest(message: SaveRequest, sender: chrome.runtime.Messag
     return { saved };
   }
   if (sender.url !== chrome.runtime.getURL('popup.html')) return null;
-  if (message.type === 'save-edit') return { saved: await editSaved(message.ref, message.change) };
+  if (message.type === 'save-edit') return { saved: await changeSaved(message.ref, message.change) };
   if (message.type === 'save-current') {
     const tab = await chrome.tabs.get(message.target.tabId);
     if (!validTab(tab) || tab.url !== message.target.url) return { error: '页面已变化，请重新打开插件' };
-    return { saved: await quickSave({ url: tab.url, title: tab.title || tab.url }) };
+    const saved = await quickSave({ url: tab.url, title: tab.title || tab.url });
+    return { saved: await beginChat(saved, tab) };
   }
   const { tabId } = message;
   const entry = await getReceipt(tabId);
@@ -114,7 +123,7 @@ async function handleRequest(message: SaveRequest, sender: chrome.runtime.Messag
   await badge(tabId, '');
   if (!validTab(tab) || tab.url !== entry.source || entry.expires <= Date.now()) return null;
   const saved = await readSaved(entry.ref);
-  return { saved: { ...saved, created: entry.created } };
+  return { saved: await beginChat({ ...saved, created: entry.created }, tab) };
 }
 
 export function installSaveActions() {
@@ -137,9 +146,10 @@ export function installSaveActions() {
     }));
     return true;
   });
-  chrome.tabs.onRemoved.addListener(tabId => { void chrome.storage.session.remove(receiptKey(tabId)); });
+  chrome.tabs.onRemoved.addListener(tabId => { void chrome.storage.session.remove([receiptKey(tabId), chatKey(tabId)]); });
   chrome.tabs.onUpdated.addListener((tabId, change) => {
     if (change.status !== 'loading' && !change.url) return;
+    void chrome.storage.session.remove(chatKey(tabId));
     void getReceipt(tabId).then(async entry => {
       if (!entry) return;
       await chrome.storage.session.remove(receiptKey(tabId));

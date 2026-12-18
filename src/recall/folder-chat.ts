@@ -1,0 +1,147 @@
+import { isSummaryUrlAllowed } from './capture';
+import type { FolderQuery } from './folder-query';
+import { modelOrigin, requestFolder } from './model';
+import { availableFolders, editSaved, readSaved } from './quick-save';
+import { questionLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
+import { readModel } from './settings';
+import { readSummarySettings } from './summaries';
+
+type Source = Pick<chrome.tabs.Tab, 'id' | 'url' | 'active' | 'incognito' | 'pendingUrl' | 'title'>;
+interface Chat {
+  session: string;
+  source: string;
+  ref: BookmarkRef;
+  expires: number;
+  endpoint: string;
+  model: string;
+  turns: FolderQuery['turns'];
+  suggested?: SavedBookmark['suggested'];
+}
+
+export const chatKey = (tabId: number) => 'folder-chat:' + tabId;
+const busy = new Set<string>();
+const expired = '收藏或目录已变化，请重新打开收藏';
+const unavailable = '此页面不使用 AI 推荐';
+const needsPermission = '请到设置重新保存模型配置并授权';
+
+async function allowed(url: string) {
+  const { excludedDomains } = await readSummarySettings();
+  return isSummaryUrlAllowed(url, excludedDomains) && !new URL(url).hostname.includes(':');
+}
+
+// 收藏已经落盘。模型未配置、未授权或读取失败时仍可补用途和使用本机推荐。
+export async function beginChat(saved: SavedBookmark, tab: Source): Promise<SavedBookmark> {
+  const blocked = (reply: string): SavedBookmark => ({ ...saved, ai: { status: 'blocked', reply } });
+  try {
+    const settings = await readModel();
+    if (!settings.classify) return { ...saved, ai: { status: 'off' } };
+    if (tab.id === undefined || !tab.active || !tab.url || tab.pendingUrl || tab.incognito || !await allowed(saved.url)) {
+      return blocked(unavailable);
+    }
+    if (!await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) return blocked(needsPermission);
+    const { id, url, parentId } = saved;
+    const session = tab.id + ':' + crypto.randomUUID();
+    // 短期会话只在浏览器内存中，后台休眠后仍可追问。不同模型之间不转发对话。
+    const chat: Chat = {
+      session, source: tab.url, ref: { id, url, parentId }, expires: Date.now() + 30 * 60_000,
+      endpoint: settings.endpoint, model: settings.model, turns: []
+    };
+    await chrome.storage.session.set({ [chatKey(tab.id)]: chat });
+    return { ...saved, ai: { status: 'ready', session } };
+  } catch {
+    return blocked('AI 暂不可用，书签已保留');
+  }
+}
+
+// 只读当前页自身声明的简介。标题能说明用途时不取简介，不读取正文或表单值。
+function pageIntro(url: string, includeDescription: boolean) {
+  if (document.URL !== url || document.querySelector('input[type="password"],[autocomplete="one-time-code"],[autocomplete^="cc-"]')) return null;
+  if (!includeDescription) return '';
+  return document.querySelector<HTMLMetaElement>('meta[name="description"],meta[property="og:description"]')?.content.slice(0, 480) ?? '';
+}
+
+function plain(text: string, limit = 240) {
+  return text.replace(/(?:\w+:\/\/|www\.)\S+|(?:[\w-]+\.)+[\w-]+[/?#]\S*/giu, '')
+    .replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, limit);
+}
+
+async function pageFields(tab: Source, url: string, tabId: number) {
+  // 右键收藏未打开的链接时，宿主页的标题和简介与目标无关，也不主动访问目标。
+  if (tab.url !== url) return { title: '' };
+  const title = plain(tab.title ?? '');
+  if (/\b(?:log[ -]?in|sign[ -]?in|checkout|payment|banking|billing|password)\b|登录|登陆|支付|收银台|密码/iu.test(title)) {
+    throw new Error(unavailable);
+  }
+  const brief = title.length < 18 || /^(?:首页|主页|home|welcome|untitled)\b/iu.test(title);
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId }, func: pageIntro, args: [url, brief]
+  }).catch(() => []);
+  if (frame?.result === null) throw new Error(unavailable);
+  const description = brief && frame?.result ? plain(frame.result) : '';
+  return { title, ...(description ? { description } : {}) };
+}
+
+async function candidates(text: string) {
+  const folders = (await availableFolders()).filter(f => f.path.length <= 180 && f.path === plain(f.path));
+  if (folders.length <= 64) return folders;
+  // 大目录树只发送有限候选，用户追问中明确提到的目录放在前面。
+  const query = text.toLowerCase();
+  const words = [...new Set(query.match(/[a-z0-9]+|\p{Script=Han}/gu))];
+  const ranked = folders.map(folder => {
+    const name = folder.path.split(' / ').at(-1)!.toLowerCase();
+    const score = query.includes(name) ? 1000 : words.filter(word => name.includes(word)).length;
+    return { folder, score };
+  });
+  return ranked.sort((a, b) => b.score - a.score).slice(0, 64).map(item => item.folder);
+}
+
+type ChatChange = Exclude<SaveChange, { purpose: string }>;
+export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promise<SavedBookmark> {
+  const { session } = change;
+  if (!session || typeof session !== 'string' || Object.keys(change).length !== 2 || busy.has(session)) {
+    throw new Error('请等待当前推荐完成后再试');
+  }
+  const tabId = Number(session.split(':')[0]);
+  const key = chatKey(tabId);
+  const load = async (): Promise<Chat> => {
+    const chat: Chat | undefined = (await chrome.storage.session.get(key))[key];
+    if (!chat || chat.session !== session || chat.expires <= Date.now() || chat.ref.id !== ref.id
+      || chat.ref.url !== ref.url || chat.ref.parentId !== ref.parentId) throw new Error(expired);
+    return chat;
+  };
+  busy.add(session);
+  try {
+    const chat = await load();
+    if ('moveTo' in change) {
+      if (!chat.suggested || change.moveTo !== chat.suggested.id) throw new Error('请重新选择推荐目录');
+      const moved = await editSaved(ref, { moveTo: change.moveTo }, chat.suggested);
+      await chrome.storage.session.remove(key);
+      return moved;
+    }
+    if (typeof change.ask !== 'string' || change.ask.length > questionLimit) throw new Error('提问过长');
+    const question = plain(change.ask, questionLimit);
+    if (change.ask.trim() && !question) throw new Error('请用文字说明想怎么分类');
+    const [tab, saved] = await Promise.all([chrome.tabs.get(tabId), readSaved(ref)]);
+    if (!tab.active || tab.incognito || tab.pendingUrl || tab.url !== chat.source || !await allowed(ref.url)) throw new Error(expired);
+    const page = await pageFields(tab, ref.url, tabId);
+    const folders = await candidates([question, ...chat.turns.map(turn => turn.question), page.title, page.description].join(' '));
+    if (!folders.length) throw new Error('尚无可推荐的自建目录，书签已保留');
+    const settings = await readModel();
+    if (!settings.classify || settings.endpoint !== chat.endpoint || settings.model !== chat.model
+      || !await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) throw new Error(needsPermission);
+    await load();
+    const advice = await requestFolder(settings, {
+      ...page, domain: new URL(ref.url).hostname, folders: folders.map(item => item.path), turns: chat.turns, question
+    });
+    // 等模型期间可能已切页、关闭提示或改了书签，迟到的答复不得覆盖新会话。
+    const latest = await readSaved(ref);
+    await load();
+    const choice = advice.index === null ? undefined : folders[advice.index];
+    chat.suggested = choice?.id === saved.parentId ? undefined : choice;
+    chat.turns = [...chat.turns.slice(-5), { question, answer: advice.reply, folder: choice?.path ?? null }];
+    await chrome.storage.session.set({ [key]: chat });
+    return { ...latest, suggested: chat.suggested, ai: { status: 'ready', session, reply: advice.reply } };
+  } finally {
+    busy.delete(session);
+  }
+}

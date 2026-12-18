@@ -1,0 +1,182 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beginChat, respondToChat } from '../../src/recall/folder-chat';
+import { requestFolder } from '../../src/recall/model';
+import { editSaved, quickSave } from '../../src/recall/quick-save';
+import { privateValues } from '../../src/recall/private-store';
+import { saveModel } from '../../src/recall/settings';
+import type { SavedBookmark } from '../../src/recall/save-types';
+
+vi.mock('../../src/recall/model', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/recall/model')>(), requestFolder: vi.fn()
+}));
+
+const model = { model: 'model', endpoint: 'https://model.test/v1/chat/completions', apiKey: '', classify: true };
+const tab = { id: 9, active: true, incognito: false, url: 'https://forum.test/t/topic/9?ref=private#part', title: '开源远控 Remote Control 4K 144Hz' };
+const ref = { id: '7', parentId: '2', url: tab.url };
+const other = { id: '2', parentId: '0', title: '其他书签' };
+const forum = { id: '4', parentId: '2', title: '资讯社区与购物' };
+const tool = { id: '5', parentId: '2', title: '远程控制' };
+const bookmark = { ...ref, title: '我自己改过的名字' };
+const entries = [other, forum, tool, bookmark,
+  { id: '8', parentId: '4', title: '社区公告', url: 'https://forum.test/t/topic/1' },
+  { id: '6', parentId: '2', title: '企业管理', unmodifiable: 'managed' }
+];
+const move = vi.fn(async (_id: string, dest: { parentId: string }) => Object.assign(bookmark, dest));
+const executeScript = vi.fn();
+const contains = vi.fn();
+const ask = vi.mocked(requestFolder);
+let saved: SavedBookmark;
+
+beforeEach(async () => {
+  const data: Record<string, unknown> = {};
+  const session = {
+    get: async (key: string) => ({ [key]: structuredClone(data[key]) }),
+    set: async (patch: object) => Object.assign(data, structuredClone(patch)),
+    remove: async (key: string) => { delete data[key]; }
+  };
+  tool.title = '远程控制';
+  Object.assign(bookmark, ref);
+  vi.stubGlobal('chrome', {
+    bookmarks: { get: async (id: string) => entries.filter(n => n.id === id), search: async () => [bookmark], getTree: async () => entries, move },
+    tabs: { get: async () => ({ ...tab }) }, scripting: { executeScript },
+    permissions: { contains, request: async () => true, remove: async () => true },
+    storage: { session }
+  });
+  contains.mockResolvedValue(true);
+  executeScript.mockResolvedValue([{ result: '桌面远控简介' }]);
+  await saveModel(model);
+  saved = await quickSave(tab);
+});
+afterEach(async () => {
+  await privateValues.clear();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('没有单独勾选收藏推荐、已撤权或已排除网站时不发起分类', async () => {
+  await saveModel({ ...model, classify: false });
+  expect((await beginChat(saved, tab)).ai?.status).toBe('off');
+  await saveModel(model);
+  const { ai } = await beginChat(saved, tab);
+  contains.mockResolvedValue(false);
+  await expect(respondToChat(ref, { ask: '', session: ai!.session! })).rejects.toThrow();
+  contains.mockResolvedValue(true);
+  await privateValues.put({ enabled: false, excludedDomains: ['forum.test'] }, 'summary-settings');
+  expect((await beginChat(saved, tab)).ai?.status).toBe('blocked');
+  expect(ask).not.toHaveBeenCalled();
+});
+
+it('先保存，按主题追问，选择最新建议才移动；不把用途、旧书签或完整网址交给模型', async () => {
+  const value = await editSaved(saved, { purpose: '手写的私人用途' });
+  const { ai } = await beginChat(value, tab);
+  const session = ai!.session!;
+  expect(ask).not.toHaveBeenCalled();
+  ask.mockResolvedValueOnce({ index: 0, reply: '帖子来自社区' })
+    .mockResolvedValueOnce({ index: 1, reply: '按远控工具查找更合适' });
+  const first = await respondToChat(ref, { session, ask: '' });
+  const question = '按远程控制工具分，别按论坛分';
+  const next = await respondToChat(ref, { session, ask: question });
+  expect(move).not.toHaveBeenCalled();
+  expect(first.suggested?.id).toBe('4');
+  expect(next.suggested?.id).toBe('5');
+  expect(ask.mock.calls[1]?.[1]).toMatchObject({
+    question, title: tab.title, domain: 'forum.test',
+    turns: [{ question: '', answer: '帖子来自社区', folder: '其他书签 / 资讯社区与购物' }]
+  });
+  expect(JSON.stringify(ask.mock.calls)).not.toMatch(/手写的私人用途|ref=private|社区公告|自己改过|企业管理/);
+  await expect(respondToChat(ref, { session, moveTo: '4' })).rejects.toThrow();
+  await expect(respondToChat(ref, { session: session + 'x', moveTo: '5' })).rejects.toThrow();
+  expect(move).not.toHaveBeenCalled();
+  await respondToChat(ref, { session, moveTo: '5' });
+  expect(move).toHaveBeenCalledOnce();
+  expect(move).toHaveBeenCalledWith('7', { parentId: '5' });
+});
+
+it('右键链接不取来源页标题和简介；模型答不确定时不允许沿用旧建议', async () => {
+  const host = { ...tab, url: 'https://other.test/' };
+  vi.spyOn(chrome.tabs, 'get').mockImplementation(async () => host as chrome.tabs.Tab);
+  const { ai } = await beginChat(saved, host);
+  const session = ai!.session!;
+  ask.mockResolvedValueOnce({ index: 0, reply: '先放社区' }).mockResolvedValueOnce({ index: null, reply: '你打算怎么用？' });
+  await respondToChat(ref, { session, ask: '' });
+  const result = await respondToChat(ref, { session, ask: '不是社区' });
+  expect(executeScript).not.toHaveBeenCalled();
+  expect(ask.mock.calls[0]?.[1]).toMatchObject({ domain: 'forum.test', title: '' });
+  expect(result.suggested).toBeUndefined();
+  await expect(respondToChat(ref, { session, moveTo: '4' })).rejects.toThrow();
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('短标题可附网页简介，重新命名过的目标目录不能静默接收书签', async () => {
+  const page = { ...tab, title: 'Studio' };
+  vi.spyOn(chrome.tabs, 'get').mockImplementation(async () => page as chrome.tabs.Tab);
+  const { ai } = await beginChat(saved, page);
+  const session = ai!.session!;
+  ask.mockResolvedValueOnce({ index: 1, reply: '放到远程控制' });
+  await respondToChat(ref, { session, ask: '' });
+  expect(ask.mock.calls[0]?.[1].description).toBe('桌面远控简介');
+  tool.title = '別的资料';
+  await expect(respondToChat(ref, { session, moveTo: '5' })).rejects.toThrow();
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('用户切换模型后不把上一轮对话发送给新地址', async () => {
+  const { ai } = await beginChat(saved, tab);
+  const session = ai!.session!;
+  ask.mockResolvedValueOnce({ index: null, reply: '想收藏哪方面？' });
+  await respondToChat(ref, { session, ask: '' });
+  await saveModel({ ...model, endpoint: 'https://new.test/v1/chat/completions' });
+  await expect(respondToChat(ref, { session, ask: '按用途分类' })).rejects.toThrow();
+  expect(ask).toHaveBeenCalledOnce();
+});
+
+it('敏感表单不发请求，简介中出现的完整链接和手写用途都不会发出', async () => {
+  const short = { ...tab, title: 'Desk' };
+  vi.spyOn(chrome.tabs, 'get').mockImplementation(async () => short as chrome.tabs.Tab);
+  const { ai } = await beginChat(saved, short);
+  const session = ai!.session!;
+  executeScript.mockResolvedValueOnce([{ result: null }]);
+  await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow();
+  expect(ask).not.toHaveBeenCalled();
+  executeScript.mockResolvedValueOnce([{ result: '异地远控 https://hidden.test/secret?q=private' }]);
+  ask.mockResolvedValueOnce({ index: 1, reply: '按远控收好更容易找' });
+  await respondToChat(ref, { session, ask: '' });
+  expect(ask.mock.calls[0]?.[1].description).toBe('异地远控');
+});
+
+it('同标签发起下一次收藏后，旧的模型回复作废，不能覆盖新一轮推荐', async () => {
+  const { ai } = await beginChat(saved, tab);
+  let resolve!: (value: { index: number; reply: string }) => void;
+  ask.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const late = respondToChat(ref, { session: ai!.session!, ask: '' });
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+  const again = await beginChat(saved, tab);
+  resolve({ index: 0, reply: '旧回复' });
+  await expect(late).rejects.toThrow();
+  ask.mockResolvedValueOnce({ index: 1, reply: '新回复' });
+  expect((await respondToChat(ref, { session: again.ai!.session!, ask: '' })).suggested?.id).toBe('5');
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('目录很多时把追问点名的目录带进有限候选，并拒绝已经失效的建议', async () => {
+  const added = Array.from({ length: 80 }, (_, i) => ({ id: 'd' + i, title: '分类' + i, parentId: '2' }));
+  added.at(-1)!.title = '跨端串流';
+  entries.push(...added);
+  try {
+    const { ai } = await beginChat(saved, tab);
+    ask.mockResolvedValueOnce({ index: null, reply: '需要选哪个？' })
+      .mockResolvedValueOnce({ index: 0, reply: '建议放到跨端串流' });
+    const session = ai!.session!;
+    await respondToChat(ref, { session, ask: '' });
+    expect(ask.mock.calls[0]![1].folders).toHaveLength(64);
+    const result = await respondToChat(ref, { session, ask: '我希望放到跨端串流' });
+    expect(result.suggested?.id).toBe('d79');
+    entries.pop();
+    await expect(respondToChat(ref, { session, moveTo: 'd79' })).rejects.toThrow();
+    expect(move).not.toHaveBeenCalled();
+  } finally {
+    entries.splice(entries.indexOf(added[0]!));
+  }
+});
