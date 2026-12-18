@@ -20,7 +20,7 @@ function setup(initialOrigins = [...broadOrigins, modelOrigin]) {
     return true;
   });
   const request = vi.fn();
-  const clear = vi.fn(async (_name: string) => true);
+  const clear = vi.fn<(name: string) => Promise<boolean>>().mockResolvedValue(true);
   const values: Record<string, unknown> = {};
   const session = { get: async () => values, set: async (patch: object) => Object.assign(values, patch) };
   vi.stubGlobal('chrome', { permissions: { getAll, remove, request }, alarms: { clear }, storage: { session } });
