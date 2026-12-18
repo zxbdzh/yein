@@ -28,7 +28,8 @@ export default defineConfig({
     description: '__MSG_extensionDescription__',
     default_locale: 'zh_CN',
     icons: extensionIcons,
-    minimum_chrome_version: '110',
+    // VisitItem.isLocal 从 Chrome 115 才能区分本机与跨设备访问。
+    minimum_chrome_version: '115',
     permissions: ['bookmarks', 'tabs', 'storage', 'favicon', 'scripting', 'alarms'],
     optional_permissions: ['history'],
     optional_host_permissions: ['http://*/*', 'https://*/*'],
