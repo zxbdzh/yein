@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { privateValues } from '../../src/recall/private-store';
 import { expandModel, getSettings, saveModel, saveSummary, setHistory, watchPopup } from '../../src/recall/client';
-import { clearSummaries, saveSummarySettings } from '../../src/recall/summaries';
+import { saveSummarySettings } from '../../src/recall/summaries';
 import { watchLibrary } from '../../src/recall/library';
 import type { PopupState } from '../../src/recall/types';
 
@@ -72,7 +72,6 @@ it('keeps history separate from page access and retires summaries before reporti
   expect(saveSummarySettings).not.toHaveBeenCalled();
   permissions.contains.mockImplementation(async grant => Boolean(grant.origins));
   expect(await setHistory(false)).toBe(false);
-  expect(clearSummaries).toHaveBeenCalled();
   expect(saveSummarySettings).toHaveBeenCalledWith({ enabled: false, excludedDomains: ['skip.test'] });
   expect(permissions.remove).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
 });

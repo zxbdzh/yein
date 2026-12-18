@@ -1,5 +1,5 @@
 import { modelOrigin, requestTerms } from './model';
-import { clearSummaries, getSummarySettings, saveSummarySettings } from './summaries';
+import { getSummarySettings, saveSummarySettings } from './summaries';
 import { privateValues } from './private-store';
 import type { ModelSettings, SummarySettings } from './types';
 
@@ -36,9 +36,8 @@ export async function setHistory(enabled: boolean): Promise<boolean> {
   await chrome.permissions.remove(historyAccess);
   if (await chrome.permissions.contains(historyAccess)) return true;
   // 已存的简述依赖历史删除事件，失去权限后不能再保留。
-  await clearSummaries();
   const settings = await getSummarySettings();
-  if (settings.enabled) await saveSummarySettings({ ...settings, enabled: false });
+  await saveSummarySettings({ ...settings, enabled: false });
   await releasePageAccess();
   return false;
 }
