@@ -42,6 +42,53 @@ describe('recall search', () => {
     expect(source.purpose).toBeUndefined();
   });
 
+  it.each([
+    ['画白板', 'Team Whiteboard'],
+    ['浏览器兼容性', 'Can I use... Support tables for HTML5, CSS3, etc'],
+    ['在线修图', 'Photopea | Online Photo Editor'],
+    ['帮我把照片变小', 'Image Compressor'],
+    ['有没有能把图片压小一点的网站', 'Compress your images'],
+    ['我想把两个 PDF 合成一个', 'Merge PDF files online'],
+    ['图片里的字提取出来', 'OCR - Text Scanner'],
+    ['帮我查一下这个浏览器支不支持', 'Browser compatibility tables'],
+    ['在线画流程图', 'Online flowchart maker'],
+    ['给照片去掉背景', 'Remove background from images'],
+    ['调整图片大小', 'Resize Image'],
+    ['画白板', '手绘白板']
+  ])('finds %s by purpose without relying on a known domain', (query, title) => {
+    const tool = page(title, { url: 'https://unfamiliar.test/' });
+    expect(search(library([tool, page('Photo gallery'), page('Unknown Brand')]), query, 'all')).toEqual([tool]);
+  });
+
+  it('keeps constraints and distinctive words when reformulating a spoken request', () => {
+    const state = library([
+      page('Online Photo Editor'), page('Offline Photo Editor'), page('Online Photo Editor Guide'),
+      page('Batch offline image compressor'), page('Image compressor'), page('Online image compressor'),
+      page('Batch online image compressor'), page('Guide to anonymous browsers'), page('Team Whiteboard')
+    ]);
+    expect(titles(search(state, '在线修图', 'all'))).toEqual(['Online Photo Editor', 'Online Photo Editor Guide']);
+    expect(search(state, '在线修图教程', 'all')[0]?.title).toBe('Online Photo Editor Guide');
+    expect(titles(search(state, '想把照片批量离线压小一点', 'all'))).toEqual(['Batch offline image compressor']);
+    expect(search(state, '火星画白板', 'all')).toEqual([]);
+    expect(search(state, '帮我把照片变小', 'all').some(hit => hit.title.includes('Editor'))).toBe(false);
+    expect(search(state, '帮我找个工具', 'all')).toEqual([]);
+  });
+
+  it('preserves a named site and supports a plain title outside the local vocabulary', () => {
+    const state = library([page('阿里协作白板'), page('阿北白板'), page('每周复盘清单'), page('照片', { note: '压缩算法' })]);
+    expect(titles(search(state, '帮我找一下阿里白板', 'all'))).toEqual(['阿里协作白板']);
+    expect(titles(search(state, '帮我找一下复盘清单', 'all'))).toEqual(['每周复盘清单']);
+    expect(search(state, '照片变小', 'all')).toEqual([]);
+  });
+
+  it('keeps the explicit format and action when looking up a tool', () => {
+    const state = library([page('Photo Editor'), page('PDF Editor'), page('Video Editor'), page('Image Compressor')]);
+    expect(titles(search(state, '编辑一下视频', 'all'))).toEqual(['Video Editor']);
+    expect(titles(search(state, '帮我编辑 PDF', 'all'))).toEqual(['PDF Editor']);
+    expect(titles(search(state, '网页上裁剪图片', 'all'))).toEqual([]);
+    expect(titles(search(state, '画流程图', 'all'))).toEqual([]);
+  });
+
   it('keeps Latin word boundaries and handles Unicode, URL escapes and URL separators', () => {
     const state = library([
       page('Democracy'), page('OCR识字'), page('résumé'), page('東京の地図'),

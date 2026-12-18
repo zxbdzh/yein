@@ -1,41 +1,5 @@
 import type { Library, RecallPage, TimeRange } from './types';
-
-interface Topic {
-  purpose: string;
-  aliases: string[];
-  alternatives?: string[];
-}
-
-const topics: Topic[] = [
-  { purpose: '移除图片背景', aliases: ['抠图', '去背景', '移除背景', '背景移除', 'remove background', 'background removal', 'background remover', 'rembg', 'remove.bg'], alternatives: ['image cutout', 'transparent background'] },
-  { purpose: '压缩图片', aliases: ['图片压缩', '压缩图片', '照片压缩', 'image compression', 'compress image', 'image compressor', 'tinypng', 'tinyjpg', 'squoosh'] },
-  { purpose: '转换图片格式', aliases: ['图片格式转换', '图片转换', 'image converter', 'convert image', 'heic to jpg', 'webp to png'] },
-  { purpose: '放大修复图片', aliases: ['图片放大', '无损放大', '照片修复', 'image upscaler', 'upscale image', 'upscayl'] },
-  { purpose: '识别图片文字', aliases: ['文字识别', '图片转文字', '提取文字', 'ocr', 'optical character recognition', 'tesseract'] },
-  { purpose: '截取屏幕', aliases: ['截图', '屏幕截图', 'screenshot', 'screen capture', 'sharex'] },
-  { purpose: '录制屏幕', aliases: ['录屏', '屏幕录制', 'screen recorder', 'screen recording'] },
-  { purpose: '合并 PDF', aliases: ['合并pdf', 'pdf合并', '合并 pdf', 'pdf 合并', 'merge pdf', 'pdf merger'] },
-  { purpose: '拆分 PDF', aliases: ['拆分pdf', 'pdf拆分', '拆分 pdf', 'pdf 拆分', 'split pdf', 'pdf splitter'] },
-  { purpose: '转换 PDF', aliases: ['pdf转换', 'pdf 转换', 'pdf converter', 'convert pdf', 'pdf to word', 'word to pdf'] },
-  { purpose: '转换文件格式', aliases: ['格式转换', '文件转换', 'file converter', 'convert files', 'cloudconvert'] },
-  { purpose: '剪辑视频', aliases: ['视频剪辑', '剪辑视频', '视频裁剪', 'video editor', 'video editing', 'trim video', 'capcut', '剪映'] },
-  { purpose: '压缩视频', aliases: ['视频压缩', '压缩视频', 'video compressor', 'compress video', 'handbrake'] },
-  { purpose: '语音转文字', aliases: ['语音转文字', '音频转文字', '录音转文字', '语音识别', 'speech to text', 'audio transcription', 'transcribe audio'] },
-  { purpose: '转录视频', aliases: ['视频转文字', '视频转录', 'video transcription', 'video to text', 'transcribe video', 'video transcript'] },
-  { purpose: '翻译文字', aliases: ['翻译', 'translation', 'translator', 'translate', 'deepl'] },
-  { purpose: '挑选配色', aliases: ['配色', '调色板', 'color palette', 'colour palette', 'coolors', 'colorhunt'] },
-  { purpose: '查找字体', aliases: ['字体', 'font', 'fonts', 'google fonts'] },
-  { purpose: '查找图标', aliases: ['图标', 'icon', 'icons', 'lucide', 'iconify'] },
-  { purpose: '绘制流程图', aliases: ['流程图', 'flowchart', 'flow chart', 'draw.io', 'diagrams.net'] },
-  { purpose: '绘制思维导图', aliases: ['思维导图', 'mind map', 'mindmap', 'xmind'] },
-  { purpose: '测试正则表达式', aliases: ['正则', '正则表达式', 'regex', 'regular expression', 'regex101', 'regexr'] },
-  { purpose: '格式化 JSON', aliases: ['json格式化', 'json 格式化', 'json formatter', 'format json', 'jsonlint'] },
-  { purpose: '编辑 Markdown', aliases: ['markdown编辑器', 'markdown 编辑器', 'markdown editor', 'stackedit', 'dillinger'] },
-  { purpose: '管理待办事项', aliases: ['待办', '待办清单', '任务清单', 'todo list', 'to-do list', 'task manager', 'todoist'] },
-  { purpose: '番茄钟计时', aliases: ['番茄钟', '番茄工作法', 'pomodoro', 'pomofocus'] },
-  { purpose: '测试网络速度', aliases: ['网速测试', '测网速', '测速', 'speed test', 'speedtest'] },
-  { purpose: '传输文件', aliases: ['文件传输', '传文件', '发送文件', 'file transfer', 'send files', 'snapdrop', 'pairdrop'] }
-];
+import { topics, type Topic } from './purposes';
 
 const topicAliases = topics.flatMap((topic) => topic.aliases.map((alias) => ({ topic, alias })))
   .sort((left, right) => right.alias.length - left.alias.length);
@@ -46,7 +10,7 @@ const toolTerms = ['在线工具', '工具', '软件', '应用', '网站', 'tool
 const qualifiers = [
   ['批量', 'batch', 'bulk'],
   ['离线', '本地', 'offline', 'local'],
-  ['在线', 'online']
+  ['在线', '线上', 'online', 'web-based', 'in your browser']
 ];
 
 function normalize(value: string): string {
@@ -135,17 +99,40 @@ function pageFields(page: RecallPage): Field[] {
   ];
 }
 
+// 操作和对象要在同一个字段中出现，不能把网址中的图片名与无关说明拼成用途。
+function hasParts(text: string, topic: Topic): boolean {
+  return topic.parts?.every(group => group.some(term => contains(text, term))) ?? false;
+}
+
+// 先认出用途再处理口语，保留品牌、格式、地名等其余线索。
+const fillers = [
+  '帮我', '上次', '我想要', '我想', '我要', '想要', '想', '有没有', '能不能', '可以', '需要', '用来', '那个', '这个',
+  '找一下', '找一个', '找个', '查一下', '查查', '看看', '一下', '一点', '一些', '出来', '一个', '两个', '多个', '几个',
+  '把', '给', '能', '的', '了', '吗', '在', '里', '来', '那种', '一款', '一张', '这张', '张', '那', '个',
+  '生成', '制作', '创建', '做一个', '做', '绘制', '画', '查询', '查', '找', '看', '算', '测', '用'
+];
+
 function prepareQuery(text: string) {
-  let remainder = text;
+  const requiredQualifiers = qualifiers.filter((aliases) => aliases.some((alias) => contains(text, alias)));
+  const tutorial = tutorialTerms.some((term) => contains(text, term));
+  const request = text.replace(/^(?:帮我|请帮我|我想|上次)?(?:找一下|找找|找一个|找个|搜一下|搜搜|打开一下|打开那个|查一下)\s*/u, '');
+  let remainder = removeTerms(request, [...requiredQualifiers.flat(), ...tutorialTerms, ...toolTerms]);
   const matchedTopics: Topic[] = [];
   for (const { topic, alias } of topicAliases) {
     if (!contains(remainder, alias)) continue;
     if (!matchedTopics.includes(topic)) matchedTopics.push(topic);
     remainder = removeTerms(remainder, [alias]);
   }
-  const requiredQualifiers = qualifiers.filter((aliases) => aliases.some((alias) => contains(text, alias)));
-  const tutorial = tutorialTerms.some((term) => contains(text, term));
-  remainder = removeTerms(remainder, [...requiredQualifiers.flat(), ...tutorialTerms, ...toolTerms]).trim();
+  for (const topic of topics) {
+    if (!topic.parts || !hasParts(remainder, topic)) continue;
+    if (!matchedTopics.includes(topic)) matchedTopics.push(topic);
+    remainder = removeTerms(remainder, topic.parts.flat());
+  }
+  if (matchedTopics.length) {
+    const optional = [...fillers, ...matchedTopics.flatMap(topic => topic.context ?? [])];
+    // 只丢弃完全由语气词和上下文组成的片段，避免把「阿里」截成「阿」。
+    remainder = remainder.replace(/\S+/gu, word => removeTerms(word, optional).trim() ? word : ' ');
+  }
   const words = remainder.split(/[\s,，、。!?！？]+/u).filter(Boolean);
   if (!matchedTopics.length && !words.length) words.push(text);
   return { text, matchedTopics, requiredQualifiers, tutorial, words };
@@ -155,7 +142,9 @@ function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>, type
   const weight = (terms: string[], prefix = false) => Math.max(0, ...fields.map((field) => (
     terms.some((term) => termIndex(field.text, term, prefix) !== -1) ? field.weight : 0
   )));
-  const topicWeights = query.matchedTopics.map((topic) => weight(topic.aliases));
+  const topicWeights = query.matchedTopics.map(topic => Math.max(0, ...fields.map(field => (
+    topic.aliases.some(term => contains(field.text, term)) || hasParts(field.text, topic) ? field.weight : 0
+  ))));
   // 只有手输末尾的英文可以没打完，工具别名、补词和限定条件仍按完整词匹配。
   const partial = typed && /[a-z]$/.test(query.text);
   const wordWeights = query.words.map(word => weight([word], partial && query.text.endsWith(word)));
@@ -176,8 +165,8 @@ export function pagePurpose(page: RecallPage): string | undefined {
   const fields = pageFields(page);
   // 用现有文字和明确别名推用途，托管域名不能代表网页用途。
   for (const { text } of fields) {
-    const match = topicAliases.find(({ alias }) => contains(text, alias));
-    if (match) return `${match.topic.purpose}${isTutorial(fields) ? '教程' : ''}`;
+    const match = topicAliases.find(({ alias }) => contains(text, alias))?.topic ?? topics.find(topic => hasParts(text, topic));
+    if (match) return `${match.purpose}${isTutorial(fields) ? '教程' : ''}`;
   }
 }
 
