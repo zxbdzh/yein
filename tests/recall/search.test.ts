@@ -195,6 +195,41 @@ describe('recall search', () => {
     expect(search(library([page(other), hit]), query, 'all')).toEqual([hit]);
   });
 
+  it.each([
+    ['我在家里测一下宽带速度', 'Internet speed test', 'Typing test'],
+    ['在网页里直接修照片', 'Online Image Editor', 'Offline Image Editor'],
+    ['我想试试正则', 'Regex tester', 'Text editor'],
+    ['哪些浏览器支持 CSS 属性', 'CSS3 Browser Support', 'HTML5 Browser Support'],
+    ['查一下外币换算汇率', 'Currency Converter', 'Unit Converter'],
+    ['输入方程画出曲线', 'Graphing calculator', 'Image editor'],
+    ['计量单位转换', 'Unit Converter', 'Currency Converter'],
+    ['转盘随机抽取姓名', 'Wheel of Names', 'Random number wheel'],
+    ['怎么把咖啡机里的水垢去掉', 'Clean your coffee maker', 'Clean your kettle'],
+    ['面包用的酵种怎么养', 'Sourdough Starter', 'Bread recipe']
+  ])('keeps the intended action and subject in %s', (query, title, other) => {
+    const exact = page(title);
+    expect(search(library([page(other), exact]), query, 'all')).toEqual([exact]);
+  });
+
+  it.each([
+    ['把一段英文翻译成中文', 'https://translate.google.com/', 'English to French Translator'],
+    ['英语段落翻译为中文', 'https://www.deepl.com/zh/translator', 'Chinese Translator'],
+    ['统计英语单词数', 'https://wordcounter.net/', 'Word counter']
+  ])('checks language support and keeps it during expansion for %s', (query, url, other) => {
+    const tool = page('Untitled', { url });
+    const state = library([page(other), tool]);
+    expect(search(state, query, 'all')).toEqual([tool]);
+    expect(search(state, query, 'all', ['translator', 'word counter'])).toEqual([tool]);
+  });
+
+  it('keeps tool details, target sites and online requirements when simplifying an input', () => {
+    const state = library([page('Offline text to speech'), page('Online Photo Editor'), page('Speed test'), page('Typing test')]);
+    expect(search(state, '网页上念出文字', 'all', ['text to speech'])).toEqual([]);
+    expect(search(state, '在网页里直接修照片发到相册', 'all')).toEqual([]);
+    expect(search(state, '测试电信网速', 'all')).toEqual([]);
+    expect(search(state, '中文打字', 'all', ['typing test'])).toEqual([]);
+  });
+
   it('retains an explicit language and keeps network speed independent of typing speed', () => {
     const state = library([page('Network speed test'), page('Typing test'), page('JavaScript browser support')]);
     expect(titles(search(state, '测速', 'all'))).toEqual(['Network speed test']);
@@ -227,6 +262,12 @@ describe('recall search', () => {
     ['在线测试网速', 'https://www.speedtest.net/'],
     ['在线统计字数', 'https://wordcounter.net/'],
     ['在线图形计算器', 'https://www.desmos.com/calculator'],
+    ['在线压缩图片', 'https://tinypng.com/'],
+    ['在线压缩图片', 'https://squoosh.app/'],
+    ['在线打字练习', 'https://monkeytype.com/'],
+    ['在线元素周期表', 'https://pubchem.ncbi.nlm.nih.gov/periodic-table/'],
+    ['在线生成强密码', 'https://bitwarden.com/password-generator/'],
+    ['在线单位换算', 'https://www.unitconverters.net/'],
     ['在线压缩照片', 'https://www.iloveimg.com/compress-image']
   ])('recognizes the verified online tool at %s without labeling the entire host', (query, entry) => {
     const tool = page('Untitled', { url: entry + '?lang=en#form' });

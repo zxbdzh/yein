@@ -20,6 +20,7 @@ const qualifiers = [
   ...capabilities,
   noSignup,
   ['英文', '英语', 'english'],
+  ['中文', '汉语', 'chinese'],
   ['校验', 'validate', 'validation', 'validator']
 ];
 
@@ -119,7 +120,7 @@ function hasParts(text: string, topic: Topic): boolean {
 
 // 先认出用途再处理口语，保留品牌、格式、地名等其余线索。
 const fillers = [
-  '帮我', '上次', '我想要', '我想', '我要', '想要', '想', '有没有', '能不能', '可以', '需要', '用来', '那个', '这个',
+  '帮我', '上次', '我想要', '我想', '我要', '想要', '想', '有没有', '能不能', '可以', '需要', '用来', '直接', '那个', '这个',
   '找一下', '找一个', '找个', '查一下', '查查', '看看', '一下', '一点', '一些', '出来', '一个', '两个', '多个', '几个',
   '把', '给', '能', '的', '了', '吗', '在', '里', '来', '那种', '一款', '一张', '这张', '张', '那', '个',
   '一段', '几段', '给我', '我', '是', '多少', '帮忙', '请', '请问', '之前', '现在', '一下子', '吧', '呢', '啊', '呀', '并', '并且',
@@ -133,7 +134,7 @@ function prepareQuery(text: string) {
   const phrase = text.replace(/(?:^|\s)(?:https?:\/\/\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#]\S*)?)(?=\s|$)/gu, value => {
     addresses.push(value.trim());
     return ' ';
-  });
+  }).replace(/(?:在)?网页上|在(?:网页|浏览器)里/gu, '在线');
   const requiredQualifiers = qualifiers.filter((aliases) => aliases.some((alias) => contains(phrase, alias)));
   for (const address of addresses) requiredQualifiers.push([address]);
   const tutorial = tutorialTerms.some((term) => contains(phrase, term));
