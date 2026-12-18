@@ -84,6 +84,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
           <>
             <input
               className="se-input"
+              readOnly={busy}
               autoFocus
               value={draft ?? ''}
               maxLength={purposeLimit}

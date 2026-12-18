@@ -164,8 +164,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState<SaveTarget>();
   const [saving, setSaving] = useState(false);
-  const [savedSeq, setSavedSeq] = useState(0);
-  const savedRef = useRef<SavedBookmark>();
+  const [saved, setSaved] = useState<SavedBookmark>();
   const checkedPending = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -185,12 +184,9 @@ export default function App() {
     void currentTarget()
       .then(async (found) => {
         if (!found) return;
+        const pending = await pendingSave(found.tabId).catch(() => undefined);
         setTarget(found);
-        const pending = await pendingSave(found.tabId);
-        if (pending) {
-          savedRef.current = pending;
-          setSavedSeq((seq) => seq + 1);
-        }
+        setSaved(pending);
       })
       .catch(() => {
         /* 取不到当前网页就不显示收藏入口。 */
@@ -203,8 +199,7 @@ export default function App() {
     if (!target || saving) return;
     setSaving(true);
     try {
-      savedRef.current = await saveCurrent(target);
-      setSavedSeq((seq) => seq + 1);
+      setSaved(await saveCurrent(target));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : '无法收藏这个网页');
     } finally {
@@ -212,12 +207,12 @@ export default function App() {
     }
   }
 
-  // 编辑器自己跟踪最新状态，这里只更新下次提交要用的书签标识。
   async function editSaved(change: SaveChange) {
-    const current = savedRef.current;
-    if (!current) throw new Error('没有可编辑的收藏');
-    const next = await editBookmark(current, change);
-    savedRef.current = next;
+    if (!saved) throw new Error('没有可编辑的收藏');
+    const { id, url, parentId } = saved;
+    const next = await editBookmark({ id, url, parentId }, change);
+    // 关闭或切换收藏后，迟到的保存结果不能重新打开旧编辑器。
+    setSaved(latest => latest === saved ? next : latest);
     return next;
   }
 
@@ -468,7 +463,7 @@ export default function App() {
               <Icon name="chev" />
             </label>
           )}
-          {!text && target && (
+          {!text && target && target.url !== saved?.url && (
             <button type="button" className="chip" disabled={saving} onClick={() => void savePage()}>
               {bookmarked ? '已收藏' : '收藏此页'}
             </button>
@@ -539,15 +534,15 @@ export default function App() {
         </span>
       </div>
 
-      {savedRef.current && (
+      {saved && (
         <div className="save-slot">
           <SaveEditor
-            key={savedSeq}
-            saved={savedRef.current}
+            key={saved.id}
+            saved={saved}
             onEdit={editSaved}
             onClose={() => {
-              savedRef.current = undefined;
-              setSavedSeq((seq) => seq + 1);
+              setSaved(undefined);
+              inputRef.current?.focus();
             }}
           />
         </div>

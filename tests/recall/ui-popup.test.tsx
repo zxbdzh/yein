@@ -294,6 +294,24 @@ describe('2.0 搜索弹窗', () => {
     expect(await screen.findByText('离线批量去背景')).toBeVisible();
   });
 
+  it('移动后在原编辑器保存用途时用新目录，关闭后焦点还给搜索框', async () => {
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(activeTab);
+    vi.mocked(saveClient.pendingSave).mockResolvedValue({ ...saved, suggested: { id: '3', path: '工具/图片' } });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '移到 工具/图片' }));
+    await screen.findByText('工具/图片');
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '用途' }), { target: { value: '给商品图换白底' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await screen.findByText('给商品图换白底');
+    expect(saveClient.editBookmark).toHaveBeenLastCalledWith(
+      { id: saved.id, url: saved.url, parentId: '3' },
+      { purpose: '给商品图换白底' }
+    );
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+    expect(screen.getByRole('textbox', { name: '搜索' })).toHaveFocus();
+  });
+
   it('相同网址已有书签时显示已收藏，点击仍取回执', async () => {
     const existing = { ...saved, url: pages[0]!.url, title: pages[0]!.title, created: false };
     vi.mocked(saveClient.currentTarget).mockResolvedValue({ tabId: 11, url: existing.url, title: existing.title });
