@@ -6,21 +6,24 @@
 
 [中文](README.md)
 
-**A local-first AI bookmark manager for Chromium.** Native bookmarks stay the single source of truth; the AI only proposes, a local deterministic executor does the work.
-
-<sub>// No account · No server · No telemetry</sub>
-
-<br />
-
-![Version](https://img.shields.io/badge/version-0.1.4-00f5ff)
-![Chrome](https://img.shields.io/badge/Chrome-MV3-4285f4?logo=googlechrome&logoColor=white)
-![Edge](https://img.shields.io/badge/Edge-MV3-0078d7?logo=microsoftedge&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=111)
-![WXT](https://img.shields.io/badge/WXT-extension%20framework-8b5cf6)
-![Node](https://img.shields.io/badge/Node-22-339933?logo=nodedotjs&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-vitest%20%2B%20playwright-f2a1c1)
+**2.0 · Find a page again by what you used it for.**
 
 </div>
+
+Click the extension or use its assigned shortcut (suggested `Ctrl+Shift+K`). Search bookmarks and open tabs together. Use the arrow keys to select a result and inspect its details, then press Enter to switch to the tab or open the page. The browser handles bookmarking.
+
+History is optional and only confirmed local visits qualify. Separately enabled page summaries require 10 seconds in the foreground and expire within 30 days. Local expansion works offline. Only an explicit model search sends the current query with fixed instructions to your configured endpoint. Model settings and summaries stay in a separate local database without additional encryption.
+
+## Try it locally
+
+With Node.js 22 and pnpm 10.15.0, run `pnpm install --frozen-lockfile` and `pnpm build`. In a Chromium 115+ browser, enable developer mode and load `.output/chrome-mv3` as an unpacked extension. Use `pnpm zip` for a distribution archive.
+
+Keep the same profile and extension ID when testing upgrades or rollbacks. Loading a different path can change the ID. Uninstalling removes local data. Version 2.0 leaves previous tasks dormant. Older builds may resume them on rollback.
+
+[Design and acceptance criteria (Chinese)](docs/design/2026-12-18-siftmark-2.0.md)
+
+<details>
+<summary>Archived 0.1.x documentation for rollback</summary>
 
 ---
 
@@ -85,6 +88,8 @@ See the [development guide](docs/development.md) and [model protocols](docs/mode
 - [Backup & restore](docs/backup-and-restore.md) · [Privacy & permissions](docs/privacy-and-permissions.md)
 - [External AI / MCP setup](docs/mcp.md) (Chinese): optional Windows component for folder-scoped retrieval and separately authorized bookmark writes
 - [Body knowledge base](docs/knowledge.md) (Chinese): opt-in snapshots, source citations and persistent local vector retrieval
+
+</details>
 
 ## License
 

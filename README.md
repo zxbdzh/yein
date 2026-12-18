@@ -6,21 +6,26 @@
 
 [English](README.en.md)
 
-**本地优先的 Chromium AI 书签管理器。** 原生书签始终是唯一事实来源，AI 只负责出方案，本地执行器负责落地。
-
-<sub>// 无账号 · 无服务端 · 无遥测</sub>
-
-<br />
-
-![Version](https://img.shields.io/badge/version-0.1.4-00f5ff)
-![Chrome](https://img.shields.io/badge/Chrome-MV3-4285f4?logo=googlechrome&logoColor=white)
-![Edge](https://img.shields.io/badge/Edge-MV3-0078d7?logo=microsoftedge&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=111)
-![WXT](https://img.shields.io/badge/WXT-extension%20framework-8b5cf6)
-![Node](https://img.shields.io/badge/Node-22-339933?logo=nodedotjs&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-vitest%20%2B%20playwright-f2a1c1)
+**2.0 · 记得用途，就能找回网页。**
 
 </div>
+
+点扩展图标或用浏览器已分配的快捷键打开搜索。输入「抠图」试试。用上下键选中网页，按 `→` 展开线索，按 `←` 收起，回车回到原标签或新开网页。建议快捷键为 `Ctrl+Shift+K`，实际按键以弹窗显示为准。
+
+- 默认搜索原生书签和普通标签。浏览器继续负责收藏与目录。
+- 「也搜浏览历史」只加入能确认来自本机的访问。设置中可另开网页简述，前台停留满 10 秒才提取短文字，最多保留 30 天。
+- 「换个说法搜」在本机执行。仅点击「用模型补搜」时将本次搜索词随固定指令发给已配置的模型。简述和模型配置独立保存在本机，设备上的数据未额外加密。
+
+## 本地试用
+
+使用 Node.js 22 和 pnpm 10.15.0，运行 `pnpm install --frozen-lockfile`、`pnpm build`。在 Chromium 115 及以上版本的扩展管理页开启开发者模式，加载已解压的 `.output/chrome-mv3`。运行 `pnpm zip` 可生成分发包。
+
+新路径加载的扩展可能获得不同的扩展 ID，无法直接读取原来的扩展数据。验证升级或回退需沿用同一扩展 ID 和浏览器资料，不要先卸载旧版。2.0 不执行旧版整理任务。回退后旧版可恢复其原有行为。
+
+[设计与发布验收](docs/design/2026-12-18-siftmark-2.0.md) · [本地搜索与模型边界](docs/adr/0001-local-search-and-query-only-expansion.md)
+
+<details>
+<summary>旧版 0.1.x 说明和截图，仅供回退参考</summary>
 
 ---
 
@@ -98,6 +103,8 @@ pnpm zip            # 打包发布产物
 - [外部 AI / MCP 安装与使用](docs/mcp.md)：可选 Windows 本机组件，按目录授权的收藏检索与单条管理
 - [正文知识库](docs/knowledge.md)：可选正文保存、分块引用与本机向量检索
 - [性能基线](docs/testing/performance-baseline.md) · [Chrome 人工验收](docs/testing/manual-chrome.md) · [Edge 人工验收](docs/testing/manual-edge.md)
+
+</details>
 
 ## 许可
 
