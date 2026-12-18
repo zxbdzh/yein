@@ -5,6 +5,7 @@ export interface Topic {
   context?: string[];
   details?: string[][];
   alternatives?: string[];
+  directional?: true;
 }
 
 const images = ['图片', '照片', '相片', '图像', '图档', 'image', 'images', 'photo', 'photos', 'picture', 'pictures', 'png', 'jpg', 'jpeg', 'webp'];
@@ -42,14 +43,14 @@ export const topics: Topic[] = [
   { purpose: '录制屏幕', aliases: ['录屏', '屏幕录制', 'screen recorder', 'screen recording'] },
   { purpose: '合并 PDF', aliases: ['合并pdf', 'pdf合并', '合并 pdf', 'pdf 合并', 'merge pdf', 'pdf merger'], parts: [['pdf'], merge] },
   { purpose: '拆分 PDF', aliases: ['拆分pdf', 'pdf拆分', '拆分 pdf', 'pdf 拆分', 'split pdf', 'pdf splitter'], parts: [['pdf'], ['拆分', '分开', '分割', '拆开', 'split', 'splitter']] },
-  { purpose: 'PDF 转 Word', context: ['convert', '转换', '文件'], aliases: ['pdf to word', 'pdf to docx', 'pdf转word', 'pdf转成word', 'pdf 转 word', 'pdf-to-word'] },
-  { purpose: 'Word 转 PDF', context: ['convert', '转换', '文件'], aliases: ['word to pdf', 'docx to pdf', 'word转pdf', 'word转成pdf', 'word 转 pdf', 'word-to-pdf'] },
+  { directional: true, purpose: 'PDF 转 Word', context: ['convert', '转换', '文件'], aliases: ['pdf to word', 'pdf to docx', 'pdf转word', 'pdf转成word', 'pdf 转 word', 'pdf-to-word'] },
+  { directional: true, purpose: 'Word 转 PDF', context: ['convert', '转换', '文件'], aliases: ['word to pdf', 'docx to pdf', 'word转pdf', 'word转成pdf', 'word 转 pdf', 'word-to-pdf'] },
   { purpose: '转换 PDF', aliases: ['pdf转换', 'pdf 转换', 'pdf converter', 'convert pdf'] },
   { purpose: '转换文件格式', aliases: ['格式转换', '文件转换', 'file converter', 'convert files', 'cloudconvert'] },
   { purpose: '剪辑视频', aliases: ['视频剪辑', '剪辑视频', '视频裁剪', 'video editor', 'video editing', 'trim video', 'capcut', '剪映'], parts: [['视频', '影片', 'video', 'videos'], [...edit, '剪辑', '剪切', '剪短', '裁剪', 'trim']] },
   { purpose: '压缩视频', context: sizeContext, aliases: ['视频压缩', '压缩视频', 'video compressor', 'compress video', 'handbrake'], parts: [['视频', '影片', '录像', 'video', 'videos'], compress] },
-  { purpose: '语音转文字', aliases: ['语音转文字', '语音转成文字', '音频转文字', '音频转成文字', '录音转文字', '录音转成文字', '音频转文本', '语音识别', 'speech to text', 'audio transcription', 'transcribe audio'] },
-  { purpose: '文字转语音', context: ['让', '电脑', '手机', '听听', '听', '给我', '来'], aliases: ['文字转语音', '文本转语音', '文字朗读', '语音合成', 'text to speech', 'text-to-speech', 'tts'], parts: [writing, readAloud] },
+  { directional: true, purpose: '语音转文字', aliases: ['语音转文字', '语音转成文字', '音频转文字', '音频转成文字', '录音转文字', '录音转成文字', '音频转文本', '语音识别', 'speech to text', 'audio transcription', 'transcribe audio'] },
+  { directional: true, purpose: '文字转语音', context: ['让', '电脑', '手机', '听听', '听', '给我', '来'], aliases: ['文字转语音', '文本转语音', '文字朗读', '语音合成', 'text to speech', 'text-to-speech', 'tts'], parts: [writing, readAloud] },
   { purpose: '转录视频', aliases: ['视频转文字', '视频转录', 'video transcription', 'video to text', 'transcribe video', 'video transcript'] },
   { purpose: '翻译文字', context: ['文本', '文字', '网页', '句子', '单词', '临时', '短句', '话', '句', '原文', 'sentence', 'sentences', 'text'], aliases: ['翻译', 'translation', 'translator', 'translate', 'deepl'] },
   { purpose: '挑选配色', aliases: ['配色', '调色板', 'color palette', 'colour palette', 'coolors', 'colorhunt'] },
@@ -60,8 +61,8 @@ export const topics: Topic[] = [
   { purpose: '测试正则表达式', context: ['表达式', '测试', '匹配'], aliases: ['正则', '正则表达式', 'regex', 'regular expression', 'regex101', 'regexr'] },
   { purpose: '格式化 JSON', aliases: ['json格式化', 'json 格式化', 'json formatter', 'format json', 'jsonlint'], parts: [['json'], ['格式化', '美化', '排版', '整理', '排一下版', 'format', 'formatter', 'beautify', 'prettify', 'beautifier']] },
   { purpose: '编辑 Markdown', context: ['写', '撰写', '编辑器'], aliases: ['markdown编辑器', 'markdown 编辑器', 'markdown editor', 'stackedit', 'dillinger'], parts: [['markdown', 'md'], ['写', '编辑', '编辑器', 'write', 'editor']] },
-  { purpose: 'Markdown 转 HTML', context: ['convert', '格式', '文件'], aliases: ['markdown to html', 'markdown-to-html', 'markdown转html', 'md to html'] },
-  { purpose: 'HTML 转 Markdown', context: ['convert', '格式', '文件'], aliases: ['html to markdown', 'html-to-markdown', 'html转markdown', 'html to md'] },
+  { directional: true, purpose: 'Markdown 转 HTML', context: ['convert', '格式', '文件'], aliases: ['markdown to html', 'markdown-to-html', 'markdown转html', 'md to html'] },
+  { directional: true, purpose: 'HTML 转 Markdown', context: ['convert', '格式', '文件'], aliases: ['html to markdown', 'html-to-markdown', 'html转markdown', 'html to md'] },
   { purpose: '管理待办事项', aliases: ['待办', '待办清单', '任务清单', 'todo list', 'to-do list', 'task manager', 'todoist'] },
   { purpose: '番茄钟计时', context: ['专注', '计时', '学习', '工作'], aliases: ['番茄钟', '番茄工作法', '专注计时', '专注钟', 'pomodoro', 'pomofocus', 'focus timer'] },
   { purpose: '测试网络速度', context: ['看看', '有', '多快'], aliases: ['网速测试', '测网速', '测速', 'speed test', 'speedtest'], parts: [['网络', '宽带', '网速', '带宽', '网', 'internet', 'network', 'bandwidth'], ['测速', '多快', '测一下', '测测', '测', '速度', 'speed']] },

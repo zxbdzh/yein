@@ -224,6 +224,56 @@ describe('recall search', () => {
     }
   });
 
+  it.each([
+    ['PDF 转 Word', 'PDF to DOCX', 'Word to PDF'],
+    ['Markdown 转 HTML', 'MD to HTML', 'HTML to Markdown'],
+    ['语音转文字', 'Audio transcription', 'Text to speech'],
+    ['文字转语音', 'Read aloud text', 'Speech to text']
+  ])('preserves the requested conversion when expansion reverses %s', (query, wanted, opposite) => {
+    const target = page(wanted);
+    expect(search(library([target, page(opposite)]), query, 'all', [opposite])).toEqual([target]);
+  });
+
+  it('recognizes formatting-preservation lists without weakening conversion or expansion constraints', () => {
+    const descriptions = [
+      'Free PDF to Word Converter — Convert PDFs to fully editable Word documents online for free. Keep fonts, formatting, and layouts intact. No sign-ups or installation required.',
+      'Preserves the fonts, formatting and layout of your document.',
+      'Retain original fonts and layout when converting a PDF to Word.',
+      'Keeps your formatting and layouts intact.',
+      'Keep fonts, images and formatting intact.',
+      'Preserve the original layout.',
+      'Preserve formatting.',
+      'You can keep the formatting.',
+      'Convert documents without losing formatting.'
+    ];
+    const rejected = [
+      'Convert PDF files to fully editable Word documents online.',
+      'Does not keep formatting.',
+      'Does not keep fonts, formatting, and layouts intact.',
+      'Does not preserve formatting.',
+      "Doesn't keep the formatting.",
+      'Cannot retain fonts and layout.',
+      '不保留排版',
+      '不保留原格式',
+      'Fonts, formatting, and layouts can change.',
+      'Keep fonts. Formatting and layouts may change.',
+      'Keep your files safe. Formatting may change.',
+      'Bookkeep fonts, formatting, and layouts.',
+      'Keep formattingish metadata.'
+    ].map((description, index) => page('PDF to Word Converter', { description, url: `https://other.test/${index}` }));
+    const reverse = page('Word to PDF Converter', { description: 'Keep fonts, formatting, and layouts intact.' });
+    for (const description of descriptions) {
+      const hit = page('PDF to Word Converter', { description, url: 'https://unfamiliar.test/converter' });
+      const state = library([...rejected, reverse, hit]);
+      for (const query of ['convert pdf to word keep formatting', 'PDF 转 Word 保留排版']) {
+        expect(search(state, query, 'all')).toEqual([hit]);
+        expect(search(state, query, 'all', ['pdf to word', 'word to pdf'])).toEqual([hit]);
+      }
+      expect(search(state, 'unmatched source', 'all', ['pdf to word keep formatting'])).toEqual([hit]);
+      expect(search(state, 'convert pdf to word keep formatting offline', 'all', ['pdf to word'])).toEqual([]);
+    }
+  });
+
   it('keeps constraints and distinctive words when reformulating a spoken request', () => {
     const state = library([
       page('Online Photo Editor'), page('Offline Photo Editor'), page('Online Photo Editor Guide'),

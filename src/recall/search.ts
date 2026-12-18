@@ -8,14 +8,16 @@ const corrections = new Map([['扣图', '抠图'], ['remove backgroud', 'remove 
 const tutorialTerms = ['教程', '指南', '入门', '教学', '怎么', '如何', '按什么键', '按哪个键', '快捷键', 'keyboard shortcut', 'tutorial', 'guide', 'how to', 'how-to'];
 const toolTerms = ['在线工具', '工具', '软件', '应用', '网站', 'tool', 'tools', 'app'];
 const noSignup = ['免注册', '无需注册', '不用注册', '不需要注册', 'no registration', 'no signup', 'no sign-up', 'without signing up', 'without registration'];
-const modes = [
+const formatting = ['保留格式', '保留排版', '保留原格式', '保留原排版', 'keep formatting', 'keep the formatting',
+  'preserve formatting', 'without losing formatting', 'preserve layout', 'keep layout', 'retain formatting'];
+const capabilities = [
   ['批量', 'batch', 'bulk'],
   ['离线', '本地', 'offline', 'local'],
   ['在线', '线上', 'online', 'web-based', 'in your browser'],
+  formatting
 ];
 const qualifiers = [
-  ...modes,
-  ['保留格式', '保留排版', '保留原格式', '保留原排版', 'keep formatting', 'keep the formatting', 'preserve formatting', 'without losing formatting', 'preserve layout'],
+  ...capabilities,
   noSignup,
   ['英文', '英语', 'english'],
   ['校验', 'validate', 'validation', 'validator']
@@ -190,18 +192,24 @@ function prepareQuery(text: string) {
   return { text, matchedTopics, requiredQualifiers, tutorial, words };
 }
 
-// 同一段文字可能先否定一种模式，再明确说明另一种支持方式。逐次检查，保留后面的肯定描述。
-const unsupported = /(?:不(?:支持|提供|允许|能)|无法|\b(?:no|not|never|cannot|can't|doesn't|don't)(?: (?:support|supported|available|work|allow|offer|provide|include))?)\s*$/u;
+// 按每次出现的位置检查否定词，同一段说明里可能先说不支持，再说明支持的用法。
+const unsupported = /(?:不(?:支持|提供|允许|能|会|再)?|无法|不能保证|未能?|没有|\b(?:no|not|never|cannot|can't|won't|doesn't|don't|without|no longer)(?: (?:support|supported|available|work|allow|offer|provide|include|guarantee))?)\s*$/u;
+// 只合并同一动词支配的排版要素，不跨句拼接“保留文件”和“格式可能变化”。
+const layoutList = /\b(?:keep(?:s|ing)?|preserv(?:e[sd]?|ing)|retain(?:s|ed|ing)?) (?:the |your )?(?:original )?(?:(?:fonts?|images?|tables?|styles?)(?:, ?(?:and )?| and | & )){0,5}(?:formatting|layouts?)\b/gu;
+
 function matchesQualifier(fields: Field[], aliases: string[]): boolean {
-  const mode = modes.includes(aliases);
-  return fields.some(({ text }) => aliases.some(term => {
-    let index = termIndex(text, term);
-    while (index !== -1) {
-      if (!mode || !unsupported.test(text.slice(0, index))) return true;
-      index = termIndex(text, term, false, index + term.length);
-    }
-    return false;
-  }));
+  const capability = capabilities.includes(aliases);
+  return fields.some(({ text }) => {
+    const value = aliases === formatting ? text.replace(layoutList, 'keep formatting') : text;
+    return aliases.some(term => {
+      let index = termIndex(value, term);
+      while (index !== -1) {
+        if (!capability || !unsupported.test(value.slice(0, index))) return true;
+        index = termIndex(value, term, false, index + term.length);
+      }
+      return false;
+    });
+  });
 }
 
 function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>, typed: boolean): number {
@@ -244,6 +252,13 @@ export function search(state: Library, query: string, range: TimeRange, extraTer
   yesterday.setDate(yesterday.getDate() - 1);
   const variants = text ? [...new Set([text, ...extraTerms.map(normalize)])].filter(Boolean).map(prepareQuery) : [];
   const original = variants[0];
+  // 模型可能把输入和输出格式互换。补词只能增加线索，页面仍须支持用户指定的转换方向。
+  const directions = original?.matchedTopics.filter(topic => topic.directional) ?? [];
+  if (directions.length) {
+    for (const variant of variants.slice(1)) {
+      variant.matchedTopics = [...new Set([...variant.matchedTopics, ...directions])];
+    }
+  }
   const rows = state.pages.filter((page) => {
     try { if (!['http:', 'https:'].includes(new URL(page.url).protocol)) return false; } catch { return false; }
     if (!text) return page.tabId !== undefined && page.tabId !== state.activeTabId;
