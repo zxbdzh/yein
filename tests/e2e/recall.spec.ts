@@ -1,0 +1,43 @@
+import { expect, test } from './fixtures/extension';
+import { openExtensionPage } from './helpers/extension-pages';
+
+test('starts the search action with no default page access, history or legacy jobs', async ({ context, extensionId }) => {
+  const popup = await openExtensionPage(context, extensionId, 'popup.html');
+  const manifest = await popup.evaluate(() => chrome.runtime.getManifest());
+  expect(manifest.action?.default_popup).toBe('popup.html');
+  expect(manifest.commands?._execute_action?.suggested_key?.default).toBe('Ctrl+Shift+K');
+  expect(manifest.optional_permissions).toContain('history');
+  expect(manifest.host_permissions ?? []).toEqual([]);
+  expect(manifest.content_scripts ?? []).toEqual([]);
+  expect(manifest.permissions).not.toContain('nativeMessaging');
+  expect(await popup.evaluate(() => chrome.permissions.contains({ permissions: ['history'] }))).toBe(false);
+  await expect(popup.locator('input').first()).toBeFocused();
+  await expect(popup.getByText('也搜浏览历史', { exact: false }).first()).toBeVisible();
+  const options = await openExtensionPage(context, extensionId, 'options.html');
+  await expect(options.getByText('简述', { exact: false }).first()).toBeVisible();
+});
+
+test('finds a bookmark and returns to the exact tab without navigating it', async ({ context, extensionId }) => {
+  const url = 'http://siftmark.test:43173/health?source=qa#first';
+  const existing = await context.newPage();
+  await existing.goto(url);
+  const options = await openExtensionPage(context, extensionId, 'options.html');
+  const id = await options.evaluate(async link => {
+    const bookmark = await chrome.bookmarks.create({ title: '临时校对工具', url: link });
+    return bookmark.id;
+  }, url);
+  const popup = await openExtensionPage(context, extensionId, 'popup.html');
+  const input = popup.locator('input').first();
+  await input.fill('临时校对工具');
+  await expect(popup.getByText('已打开', { exact: false }).first()).toBeVisible();
+  const previous = await existing.evaluate(() => performance.timeOrigin);
+  await input.press('Enter');
+  await expect.poll(() => options.evaluate(async () => {
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return active?.url;
+  })).toBe(url);
+  expect(await existing.evaluate(() => performance.timeOrigin)).toBe(previous);
+  expect(context.pages().filter(p => p.url() === url)).toHaveLength(1);
+  const [unchanged] = await options.evaluate(bookmarkId => chrome.bookmarks.get(bookmarkId), id);
+  expect(unchanged).toMatchObject({ title: '临时校对工具', url });
+});

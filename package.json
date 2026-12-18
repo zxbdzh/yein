@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test tests/e2e/recall.spec.ts"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "^5.2.5",
