@@ -167,3 +167,46 @@
   color: var(--se-danger);
   font-size: 12px;
 }
+
+.se-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--se-fg2);
+  font-size: 12px;
+}
+
+.se-note .se-btn,
+.se-error .se-btn {
+  margin-left: 6px;
+}
+
+.se-tag {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--se-line);
+  color: var(--se-fg2);
+  font-size: 11px;
+}
+
+/* 对话区限高，弹窗整体高度有界，长回复在区内滚动 */
+.se-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 132px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.se-chat p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.se-q {
+  color: var(--se-fg3);
+  font-size: 12px;
+}

@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { questionLimit } from '../../src/recall/save-types';
 import type { SavedBookmark } from '../../src/recall/save-types';
 import { SaveEditor } from '../../v2/components/SaveEditor';
 
@@ -13,8 +14,9 @@ const base: SavedBookmark = {
   created: true
 };
 
-function renderEditor(overrides: Partial<SavedBookmark> = {}) {
-  const onEdit = vi.fn();
+const ready = { status: 'ready', session: 's1' } as const;
+
+function renderEditor(overrides: Partial<SavedBookmark> = {}, onEdit = vi.fn()) {
   const onClose = vi.fn();
   render(<SaveEditor saved={{ ...base, ...overrides }} onEdit={onEdit} onClose={onClose} />);
   return { onEdit, onClose };
@@ -29,6 +31,7 @@ function composingKey(key: string) {
 describe('收藏编辑器', () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     Object.defineProperty(document, 'referrer', { value: '', configurable: true });
   });
 
@@ -93,7 +96,7 @@ describe('收藏编辑器', () => {
     expect(onEdit).not.toHaveBeenCalled();
 
     onEdit.mockResolvedValue({ ...base, parentId: '9', folder: '工具/图片' });
-    fireEvent.click(screen.getByRole('button', { name: '移到 工具/图片' }));
+    fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
 
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
     expect(await screen.findByText('工具/图片')).toBeVisible();
@@ -108,6 +111,169 @@ describe('收藏编辑器', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('书签已不存在');
+    expect(screen.getByRole('textbox', { name: '用途' })).toHaveValue('草稿');
+  });
+
+  it('没有 AI 状态时保持旧体验：本机推荐标明本机，不自动提问', () => {
+    const { onEdit } = renderEditor({ suggested: { id: '9', path: '工具/图片' } });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('本机');
+    expect(screen.queryByRole('button', { name: '聊一聊' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '去设置' })).not.toBeInTheDocument();
+  });
+
+  it('未开启时只给设置入口，点它打开设置页', () => {
+    const openOptionsPage = vi.fn();
+    vi.stubGlobal('chrome', { runtime: { openOptionsPage } });
+    const { onEdit } = renderEditor({ ai: { status: 'off' } });
+
+    expect(onEdit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '去设置' }));
+    expect(openOptionsPage).toHaveBeenCalled();
+  });
+
+  it('被拦截时显示原因并保留手动本机推荐', async () => {
+    const onEdit = vi.fn().mockResolvedValue({ ...base, parentId: '9', folder: '工具/图片' });
+    renderEditor({ ai: { status: 'blocked', reply: '模型未配置' }, suggested: { id: '9', path: '工具/图片' } }, onEdit);
+
+    expect(screen.getByText('模型未配置')).toBeVisible();
+    expect(onEdit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
+
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+    expect(await screen.findByText('工具/图片')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^移到/ })).not.toBeInTheDocument();
+  });
+
+  it('挂载后自动请求一次推荐，等待期间提示已收藏且不抢焦点', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValue(new Promise<SavedBookmark>(resolve => {
+      release = resolve;
+    }));
+    renderEditor({ ai: ready }, onEdit);
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith({ ask: '', session: 's1' });
+    expect(screen.getByRole('status')).toHaveTextContent('已收藏，AI 推荐中');
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => {
+      release({ ...base, ai: { ...ready, reply: '建议放工具/图片' }, suggested: { id: '9', path: '工具/图片' } });
+    });
+
+    expect(await screen.findByText('建议放工具/图片')).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it('聊一聊可多轮修正并保留上下文，只把最新推荐用于移动', async () => {
+    const onEdit = vi.fn()
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '先放工具' }, suggested: { id: '9', path: '工具/图片' } })
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '改放设计' }, suggested: { id: '10', path: '设计/灵感' } })
+      .mockResolvedValueOnce({ ...base, parentId: '10', folder: '设计/灵感' });
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByText('先放工具')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '聊一聊' }));
+    const input = screen.getByRole('textbox', { name: '问 AI' });
+    expect(input).toHaveAttribute('maxlength', String(questionLimit));
+    fireEvent.change(input, { target: { value: ' 能不能放设计？ ' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ ask: '能不能放设计？', session: 's1' }));
+    expect(await screen.findByText('改放设计')).toBeVisible();
+    expect(screen.getByText('先放工具')).toBeVisible();
+    expect(screen.getByText('问：能不能放设计？')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /移到 工具\/图片/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /移到 设计\/灵感/ }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '10', session: 's1' }));
+    expect(await screen.findByText('设计/灵感')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^移到/ })).not.toBeInTheDocument();
+  });
+
+  it('对话输入里组字中的回车不发送，普通回车才发送', async () => {
+    const onEdit = vi.fn().mockResolvedValue({ ...base, ai: { ...ready, reply: '好的' } });
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByText('好的')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '聊一聊' }));
+    const input = screen.getByRole('textbox', { name: '问 AI' });
+    fireEvent.change(input, { target: { value: '换个目录' } });
+    fireEvent(input, composingKey('Enter'));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onEdit).toHaveBeenCalledTimes(2));
+    expect(onEdit).toHaveBeenLastCalledWith({ ask: '换个目录', session: 's1' });
+  });
+
+  it('AI 未成功时说明原因并可重试，不自动重发', async () => {
+    const onEdit = vi.fn()
+      .mockRejectedValueOnce(new Error('模型超时'))
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '放工具/图片' }, suggested: { id: '9', path: '工具/图片' } });
+    renderEditor({ ai: ready }, onEdit);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('AI 未成功');
+    expect(alert).toHaveTextContent('模型超时');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByText('放工具/图片')).toBeVisible();
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('AI 未成功时本机推荐仍标明本机且移动不带会话', async () => {
+    const onEdit = vi.fn()
+      .mockRejectedValueOnce(new Error('模型超时'))
+      .mockResolvedValueOnce({ ...base, parentId: '9', folder: '工具/图片' });
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具/图片' } }, onEdit);
+    await screen.findByRole('alert');
+
+    const move = screen.getByRole('button', { name: /移到 工具\/图片/ });
+    expect(move).toHaveTextContent('本机');
+    fireEvent.click(move);
+
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+  });
+
+  it('保存用途后仍保留 AI 会话和推荐', async () => {
+    const onEdit = vi.fn()
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '放工具/图片' }, suggested: { id: '9', path: '工具/图片' } })
+      .mockResolvedValueOnce({ ...base, purpose: '离线抠图' });
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByText('放工具/图片')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '用途' }), { target: { value: '离线抠图' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(await screen.findByText('离线抠图')).toBeVisible();
+    expect(screen.getByRole('button', { name: '聊一聊' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('AI');
+    expect(screen.getByText('放工具/图片')).toBeVisible();
+  });
+
+  it('AI 推荐中不妨碍填写和保存用途', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValue(new Promise<SavedBookmark>(resolve => {
+      release = resolve;
+    }));
+    renderEditor({ ai: ready }, onEdit);
+
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    const input = screen.getByRole('textbox', { name: '用途' });
+    expect(input).not.toHaveAttribute('readonly');
+    fireEvent.change(input, { target: { value: '草稿' } });
+    expect(input).toHaveValue('草稿');
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
+
+    await act(async () => {
+      release({ ...base, ai: { ...ready, reply: '放工具/图片' }, suggested: { id: '9', path: '工具/图片' } });
+    });
+    expect(await screen.findByText('放工具/图片')).toBeVisible();
     expect(screen.getByRole('textbox', { name: '用途' })).toHaveValue('草稿');
   });
 });
