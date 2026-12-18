@@ -1,6 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as client from '../../src/recall/client';
+import * as saveClient from '../../src/recall/save-client';
+import type { SavedBookmark } from '../../src/recall/save-types';
 import type { PopupState, RecallPage } from '../../src/recall/types';
 import App from '../../v2/entrypoints/popup/App';
 
@@ -19,7 +21,26 @@ vi.mock('../../src/recall/client', () => ({
   saveModel: vi.fn()
 }));
 
+vi.mock('../../src/recall/save-client', () => ({
+  currentTarget: vi.fn(),
+  pendingSave: vi.fn(),
+  saveCurrent: vi.fn(),
+  editBookmark: vi.fn()
+}));
+
 const now = Date.now();
+
+const saved: SavedBookmark = {
+  id: '7',
+  url: 'https://github.com/danielgatis/rembg',
+  title: 'danielgatis/rembg',
+  parentId: '2',
+  folder: '工具',
+  purpose: '',
+  created: true
+};
+
+const activeTab = { tabId: 11, url: saved.url, title: saved.title };
 
 const pages: RecallPage[] = [
   {
@@ -66,6 +87,14 @@ describe('2.0 搜索弹窗', () => {
     vi.mocked(client.openSettings).mockResolvedValue(undefined);
     vi.mocked(client.setHistory).mockResolvedValue(true);
     vi.mocked(client.expandModel).mockResolvedValue([]);
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(undefined);
+    vi.mocked(saveClient.pendingSave).mockResolvedValue(undefined);
+    vi.mocked(saveClient.saveCurrent).mockResolvedValue(saved);
+    vi.mocked(saveClient.editBookmark).mockImplementation(async (_ref, change) =>
+      'purpose' in change
+        ? { ...saved, purpose: change.purpose }
+        : { ...saved, parentId: change.moveTo, folder: '工具/图片' }
+    );
   });
 
   afterEach(() => {
@@ -243,5 +272,72 @@ describe('2.0 搜索弹窗', () => {
     expect(screen.getByText(chosen.title).closest('li')).toHaveAttribute('aria-posinset', '120');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(client.openPage).toHaveBeenLastCalledWith(chosen, false);
+  });
+
+  it('未搜索时收藏当前网页，收到回执后在同一处补用途', async () => {
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(activeTab);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '收藏此页' }));
+    expect(await screen.findByText('工具')).toBeVisible();
+    expect(saveClient.saveCurrent).toHaveBeenCalledWith(activeTab);
+
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '用途' }), { target: { value: '离线批量去背景' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '用途' }), { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(saveClient.editBookmark).toHaveBeenCalledWith(
+        { id: '7', url: saved.url, parentId: '2' },
+        { purpose: '离线批量去背景' }
+      )
+    );
+    expect(await screen.findByText('离线批量去背景')).toBeVisible();
+  });
+
+  it('相同网址已有书签时显示已收藏，点击仍取回执', async () => {
+    const existing = { ...saved, url: pages[0]!.url, title: pages[0]!.title, created: false };
+    vi.mocked(saveClient.currentTarget).mockResolvedValue({ tabId: 11, url: existing.url, title: existing.title });
+    vi.mocked(saveClient.saveCurrent).mockResolvedValue(existing);
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '已收藏' }));
+    expect(await screen.findByText('已在')).toBeVisible();
+    expect(saveClient.saveCurrent).toHaveBeenCalledOnce();
+  });
+
+  it('网页兜底回执只在首次打开时取一次', async () => {
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(activeTab);
+    vi.mocked(saveClient.pendingSave).mockResolvedValue(saved);
+    render(<App />);
+
+    expect(await screen.findByText('工具')).toBeVisible();
+    expect(saveClient.pendingSave).toHaveBeenCalledWith(11);
+    expect(saveClient.pendingSave).toHaveBeenCalledOnce();
+  });
+
+  it('搜索时结果照常显示，用途输入不触发搜索按键，Esc 只关编辑器', async () => {
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(activeTab);
+    vi.mocked(saveClient.pendingSave).mockResolvedValue(saved);
+    render(<App />);
+    await screen.findByText('工具');
+
+    const search = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(search, { target: { value: '抠图' } });
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    const purpose = screen.getByRole('textbox', { name: '用途' });
+    fireEvent.change(purpose, { target: { value: '离线批量去背景' } });
+    fireEvent.keyDown(purpose, { key: 'ArrowDown' });
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', []);
+    fireEvent.keyDown(purpose, { key: 'Enter' });
+    await waitFor(() => expect(saveClient.editBookmark).toHaveBeenCalledOnce());
+    expect(client.openPage).not.toHaveBeenCalled();
+    expect(search).toHaveValue('抠图');
+
+    fireEvent.click(screen.getByRole('button', { name: '改用途' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '用途' }), { key: 'Escape' });
+    expect(screen.queryByText('工具')).not.toBeInTheDocument();
+    expect(search).toHaveValue('抠图');
   });
 });

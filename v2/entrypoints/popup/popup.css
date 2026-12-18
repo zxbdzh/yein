@@ -559,3 +559,9 @@ mark {
 :root[data-theme='dark'] .more dl {
   border-left: 2px solid var(--accent);
 }
+
+/* 收藏编辑器紧跟摘要行，只加一条上边线，不与搜索框的底边重复 */
+.save-slot {
+  flex: none;
+  border-top: 1px solid var(--line);
+}

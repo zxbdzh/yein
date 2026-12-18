@@ -1,0 +1,164 @@
+/* 收藏编辑器自带配色和作用域：弹窗 620px 内嵌与独立 iframe（宽 344px，窄时 280px）共用，高度随内容 */
+.se {
+  --se-bg: #f7f9fd;
+  --se-fg: #101a2e;
+  --se-fg2: #3f4e69;
+  --se-fg3: #5f6e89;
+  --se-line: #d9e1ee;
+  --se-accent: #1d4ed8;
+  --se-accent-ink: #1e40af;
+  --se-danger: #b42318;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  padding: 8px 18px;
+  background: var(--se-bg);
+  color: var(--se-fg);
+  font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme='dark'] .se {
+  color-scheme: dark;
+  --se-bg: #121414;
+  --se-fg: #edf0ee;
+  --se-fg2: #b6bcb9;
+  --se-fg3: #8d9491;
+  --se-line: #272b2a;
+  --se-accent: #c8f24f;
+  --se-accent-ink: #c8f24f;
+  --se-danger: #ff9c8f;
+}
+
+.se *,
+.se *::before,
+.se *::after {
+  box-sizing: border-box;
+}
+
+.se-head,
+.se-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.se button,
+.se input {
+  font: inherit;
+  color: inherit;
+}
+
+.se-state {
+  flex: none;
+  font-weight: 600;
+  color: var(--se-accent-ink);
+}
+
+.se-folder,
+.se-title,
+.se-purpose {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.se-folder {
+  flex: 0 1 auto;
+  color: var(--se-fg2);
+}
+
+.se-title {
+  flex: 1 1 120px;
+  color: var(--se-fg3);
+}
+
+.se-purpose {
+  flex: 1 1 140px;
+}
+
+.se-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--se-fg3);
+  cursor: pointer;
+}
+
+.se-close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.se-close:hover {
+  color: var(--se-accent-ink);
+}
+
+.se-btn {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 3px 8px;
+  border: 1px solid var(--se-line);
+  border-radius: 6px;
+  background: none;
+  color: var(--se-accent-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.se-btn:hover:enabled {
+  border-color: var(--se-accent);
+}
+
+.se-btn:disabled {
+  color: var(--se-fg3);
+  cursor: default;
+}
+
+.se-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--se-line);
+  border-radius: 6px;
+  background: none;
+  outline: 0;
+}
+
+.se-input:focus {
+  border-color: var(--se-accent);
+}
+
+.se-btn:focus-visible,
+.se-close:focus-visible {
+  outline: 2px solid var(--se-accent);
+  outline-offset: 1px;
+}
+
+.se-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--se-danger);
+  font-size: 12px;
+}

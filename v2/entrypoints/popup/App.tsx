@@ -12,6 +12,10 @@ import {
   watchPopup
 } from '../../../src/recall/client';
 import type { PopupState, TimeRange } from '../../../src/recall/types';
+import { currentTarget, editBookmark, pendingSave, saveCurrent } from '../../../src/recall/save-client';
+import type { SaveTarget } from '../../../src/recall/save-client';
+import type { SaveChange, SavedBookmark } from '../../../src/recall/save-types';
+import { SaveEditor } from '../../components/SaveEditor';
 
 const RANGES: [TimeRange, string][] = [
   ['all', '全部时间'],
@@ -158,6 +162,11 @@ export default function App() {
   const [expanded, setExpanded] = useState<string>();
   const [start, setStart] = useState(0);
   const [notice, setNotice] = useState('');
+  const [target, setTarget] = useState<SaveTarget>();
+  const [saving, setSaving] = useState(false);
+  const [savedSeq, setSavedSeq] = useState(0);
+  const savedRef = useRef<SavedBookmark>();
+  const checkedPending = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const byKeyboard = useRef(false);
@@ -168,6 +177,49 @@ export default function App() {
     inputRef.current?.focus();
     return watchPopup(setState);
   }, []);
+
+  // 网页内提示显示不了时回执留在后台，弹窗打开后只取一次。
+  useEffect(() => {
+    if (checkedPending.current) return;
+    checkedPending.current = true;
+    void currentTarget()
+      .then(async (found) => {
+        if (!found) return;
+        setTarget(found);
+        const pending = await pendingSave(found.tabId);
+        if (pending) {
+          savedRef.current = pending;
+          setSavedSeq((seq) => seq + 1);
+        }
+      })
+      .catch(() => {
+        /* 取不到当前网页就不显示收藏入口。 */
+      });
+  }, []);
+
+  const bookmarked = !!target && !!state?.pages.some((page) => page.url === target.url && page.bookmarked);
+
+  async function savePage() {
+    if (!target || saving) return;
+    setSaving(true);
+    try {
+      savedRef.current = await saveCurrent(target);
+      setSavedSeq((seq) => seq + 1);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : '无法收藏这个网页');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // 编辑器自己跟踪最新状态，这里只更新下次提交要用的书签标识。
+  async function editSaved(change: SaveChange) {
+    const current = savedRef.current;
+    if (!current) throw new Error('没有可编辑的收藏');
+    const next = await editBookmark(current, change);
+    savedRef.current = next;
+    return next;
+  }
 
   useEffect(() => () => modelAbort.current?.abort(), []);
 
@@ -316,6 +368,8 @@ export default function App() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    // 收藏编辑器里的按键归编辑器，搜索的方向键和回车不受影响。
+    if ((event.target as HTMLElement).closest('.se')) return;
     // 输入法组字中的按键归输入法，避免误开或误清空。
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const target = event.target as HTMLElement;
@@ -414,6 +468,11 @@ export default function App() {
               <Icon name="chev" />
             </label>
           )}
+          {!text && target && (
+            <button type="button" className="chip" disabled={saving} onClick={() => void savePage()}>
+              {bookmarked ? '已收藏' : '收藏此页'}
+            </button>
+          )}
         </div>
       </header>
 
@@ -479,6 +538,20 @@ export default function App() {
           </button>
         </span>
       </div>
+
+      {savedRef.current && (
+        <div className="save-slot">
+          <SaveEditor
+            key={savedSeq}
+            saved={savedRef.current}
+            onEdit={editSaved}
+            onClose={() => {
+              savedRef.current = undefined;
+              setSavedSeq((seq) => seq + 1);
+            }}
+          />
+        </div>
+      )}
 
       <div className="body" ref={bodyRef} onScroll={onScroll}>
         {shown.length > 0 ? (
