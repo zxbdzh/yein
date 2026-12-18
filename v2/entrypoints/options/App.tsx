@@ -233,7 +233,7 @@ export default function App() {
           收藏时让 AI 推荐目录
         </label>
         <p className="hint">
-          勾选并保存后，从插件收藏会向模型发送标题、域名和候选目录路径。标题不清时可附网页简介。追问会带上最近六轮对话。手写用途留在本机，点「移到」才会移动书签。
+          开启后，从插件收藏或点「已收藏」，会向模型发送标题、域名和候选目录路径。标题不清时可附网页简介。追问会带上最近六轮对话。手写用途留在本机，点「移到」才移动书签。
         </p>
         <div className="actions">
           <button type="button" className="primary" onClick={() => void saveModelSettings(model)}>

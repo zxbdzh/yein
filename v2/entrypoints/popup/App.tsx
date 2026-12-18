@@ -468,7 +468,7 @@ export default function App() {
             <button
               type="button"
               className="chip"
-              title={bookmarked ? '查看所在目录，补充或修改用途' : state?.saveShortcut ? '收藏此页 · ' + state.saveShortcut : '收藏此页'}
+              title={bookmarked ? '查看目录、补用途。已开启 AI 推荐时会重新询问模型' : state?.saveShortcut ? '收藏此页 · ' + state.saveShortcut : '收藏此页'}
               disabled={saving}
               onClick={() => void savePage()}
             >

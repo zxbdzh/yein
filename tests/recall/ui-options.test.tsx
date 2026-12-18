@@ -226,6 +226,7 @@ describe('2.0 设置页', () => {
     await screen.findByDisplayValue('example.com');
 
     const classify = screen.getByRole('checkbox', { name: '收藏时让 AI 推荐目录' });
+    expect(screen.getByText(/从插件收藏或点「已收藏」/)).toBeVisible();
     expect(classify).not.toBeChecked();
 
     fireEvent.click(classify);
