@@ -207,19 +207,26 @@ describe('2.0 搜索弹窗', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(40);
 
     const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(screen.getByText('页面 119')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenLastCalledWith(many[119], false);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
     for (let step = 0; step < 45; step += 1) fireEvent.keyDown(input, { key: 'ArrowDown' });
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(40);
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
 
     const chosen = many[45]!;
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(client.openPage).toHaveBeenLastCalledWith(chosen, false);
 
     // 历史分批加入后结果重排，选中行仍锁定同一网址，不会换成别页。
-    const reordered = [many[7]!, ...many.filter((page) => page.url !== many[7]!.url)];
+    const reordered = [...many.filter((page) => page.url !== chosen.url), chosen];
     vi.mocked(client.search).mockImplementation(() => reordered);
     act(() => {
       emit?.(popupState({ historyEnabled: true }));
     });
+    expect(screen.getByText(chosen.title).closest('li')).toHaveAttribute('aria-posinset', '120');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(client.openPage).toHaveBeenLastCalledWith(chosen, false);
   });

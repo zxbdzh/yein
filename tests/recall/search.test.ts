@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expandLocal, search } from '../../src/recall/search';
+import { expandLocal, pagePurpose, search } from '../../src/recall/search';
 import type { Library, RecallPage } from '../../src/recall/types';
 
 const page = (title: string, patch: Partial<RecallPage> = {}): RecallPage => ({
@@ -37,7 +37,8 @@ describe('recall search', () => {
   ])('matches everyday purpose %s using existing aliases', (query, title, purpose) => {
     const source = page(title, { url: `https://github.com/example/${encodeURIComponent(title)}` });
     const result = search(library([source]), query, 'all');
-    expect(result[0]).toMatchObject({ title, purpose, url: source.url });
+    expect(result[0]).toBe(source);
+    expect(pagePurpose(result[0]!)).toBe(purpose);
     expect(source.purpose).toBeUndefined();
   });
 
@@ -52,7 +53,7 @@ describe('recall search', () => {
     expect(titles(search(state, 're\u0301sume\u0301', 'all'))).toEqual(['résumé']);
     expect(titles(search(state, '東京', 'all'))).toEqual(['東京の地図']);
     expect(titles(search(state, '抠图', 'all')).sort()).toEqual(['encoded', 'repo']);
-    expect(search(state, 'json格式化', 'all')[0]?.purpose).toBe('格式化 JSON');
+    expect(pagePurpose(search(state, 'json格式化', 'all')[0]!)).toBe('格式化 JSON');
     expect(expandLocal('democracy')).toEqual([]);
   });
 
@@ -130,7 +131,7 @@ describe('recall search', () => {
       page('other', { description: 'quantum article', purpose: '已有准确用途' })
     ]);
     expect(search(state, 'quantum', 'all')).toHaveLength(2);
-    expect(search(state, 'brand', 'all')[0]?.purpose).toBeUndefined();
-    expect(search(state, 'other', 'all')[0]?.purpose).toBe('已有准确用途');
+    expect(pagePurpose(search(state, 'brand', 'all')[0]!)).toBeUndefined();
+    expect(pagePurpose(search(state, 'other', 'all')[0]!)).toBe('已有准确用途');
   });
 });

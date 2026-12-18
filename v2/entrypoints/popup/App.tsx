@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { pagePurpose } from '../../../src/recall/search';
 import type { KeyboardEvent, MouseEvent, UIEvent } from 'react';
 import {
   expandLocal,
@@ -19,8 +20,10 @@ const RANGES: [TimeRange, string][] = [
   ['earlier', '更早']
 ];
 
-// 首次只绘制一小批，避免大量站点图标拖慢输入；滚动到底或键盘走到更后面时再补。
+// 折叠时主行高 56px，首尾用留白保留滚动条长度。跳到末行也只挂载相邻的结果。
+const ROW_HEIGHT = 56;
 const PAGE_SIZE = 40;
+const OVERSCAN = 12;
 
 const ICONS = {
   search: (
@@ -153,7 +156,7 @@ export default function App() {
   const [selected, setSelected] = useState(0);
   const [anchor, setAnchor] = useState<string>();
   const [expanded, setExpanded] = useState<string>();
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [start, setStart] = useState(0);
   const [notice, setNotice] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -177,16 +180,25 @@ export default function App() {
   // 选中行按网址锁定：历史分批加入、结果重排时不会悄悄换成别页。
   const anchored = anchor ? pages.findIndex((page) => page.url === anchor) : -1;
   const active = !pages.length ? 0 : anchored >= 0 ? anchored : Math.min(selected, pages.length - 1);
-  const shown = pages.slice(0, Math.max(visible, active + 1));
+  const first = Math.max(0, Math.min(start, pages.length - PAGE_SIZE));
+  const shown = pages.slice(first, first + PAGE_SIZE);
   const words = useMemo(
     () => [text, ...(localTerms ?? []), ...(modelTerms ?? [])].filter(Boolean),
     [text, localTerms, modelTerms]
   );
 
-  useEffect(() => {
-    if (!byKeyboard.current) return;
-    bodyRef.current?.querySelector('.row.is-active')?.scrollIntoView?.({ block: 'nearest' });
-  }, [active]);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body || (!byKeyboard.current && !anchor)) return;
+    const row = body.querySelector('.row.is-active');
+    if (!row) {
+      // 后到的历史可能把选中网址推到绘制范围外，同时移动视口和绘制起点。
+      setStart(Math.max(0, active - OVERSCAN));
+      body.scrollTop = active * ROW_HEIGHT;
+    } else if (byKeyboard.current) {
+      row.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [active, anchor, expanded]);
 
   function select(index: number) {
     setSelected(index);
@@ -194,8 +206,11 @@ export default function App() {
   }
 
   function resetSelection() {
+    byKeyboard.current = false;
     setSelected(0);
     setAnchor(undefined);
+    setStart(0);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }
 
   // 改词或清空都会作废在途的模型请求，迟到的响应不再写入结果。
@@ -207,7 +222,6 @@ export default function App() {
     setModelBusy(false);
     resetSelection();
     setExpanded(undefined);
-    setVisible(PAGE_SIZE);
     setNotice('');
     if (!next.trim()) setRange('all');
     modelRun.current += 1;
@@ -355,8 +369,9 @@ export default function App() {
 
   function onScroll(event: UIEvent<HTMLDivElement>) {
     const element = event.currentTarget;
-    if (element.scrollTop + element.clientHeight >= element.scrollHeight - 120) {
-      setVisible((current) => Math.min(pages.length, current + PAGE_SIZE));
+    const top = Math.floor(element.scrollTop / ROW_HEIGHT);
+    if (top < first + 4 || top > first + PAGE_SIZE - OVERSCAN) {
+      setStart(Math.max(0, top - OVERSCAN));
     }
   }
 
@@ -464,8 +479,13 @@ export default function App() {
 
       <div className="body" ref={bodyRef} onScroll={onScroll}>
         {shown.length > 0 ? (
-          <ul className="list">
-            {shown.map((page, index) => {
+          <ul className="list" style={{
+            paddingTop: first * ROW_HEIGHT,
+            paddingBottom: (pages.length - first - shown.length) * ROW_HEIGHT
+          }}>
+            {shown.map((page, offset) => {
+              const index = first + offset;
+              const purpose = pagePurpose(page);
               const isOpen = expanded === page.url;
               const sources = [
                 page.tabId !== undefined && '已开标签',
@@ -486,6 +506,8 @@ export default function App() {
               return (
                 <li
                   key={page.url}
+                  aria-posinset={index + 1}
+                  aria-setsize={pages.length}
                   className={`row${index === active ? ' is-active' : ''}${isOpen ? ' is-open' : ''}`}
                 >
                   <div
@@ -500,10 +522,10 @@ export default function App() {
                       </span>
                       <span className="meta">
                         <span className="dom">{domainOf(page.url)}</span>
-                        {page.purpose && (
+                        {purpose && (
                           <>
                             <i className="sep">·</i>
-                            <Highlight text={page.purpose} words={words} />
+                            <Highlight text={purpose} words={words} />
                           </>
                         )}
                       </span>

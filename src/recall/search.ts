@@ -168,14 +168,15 @@ function isTutorial(fields: Field[]): boolean {
   return fields.some((field) => field.intent && tutorialTerms.some((term) => contains(field.text, term)));
 }
 
-function withPurpose(page: RecallPage, fields: Field[], tutorial: boolean): RecallPage {
-  if (page.purpose?.trim()) return page;
+// 只为弹窗实际展示的行推断用途，避免宽泛查询重复查遍所有工具别名。
+export function pagePurpose(page: RecallPage): string | undefined {
+  if (page.purpose?.trim()) return page.purpose;
+  const fields = pageFields(page);
   // 用现有文字和明确别名推用途，托管域名不能代表网页用途。
   for (const { text } of fields) {
     const match = topicAliases.find(({ alias }) => contains(text, alias));
-    if (match) return { ...page, purpose: `${match.topic.purpose}${tutorial ? '教程' : ''}` };
+    if (match) return `${match.topic.purpose}${isTutorial(fields) ? '教程' : ''}`;
   }
-  return page;
 }
 
 export function search(state: Library, query: string, range: TimeRange, extraTerms: string[] = []): RecallPage[] {
@@ -203,9 +204,8 @@ export function search(state: Library, query: string, range: TimeRange, extraTer
     if (original && original.requiredQualifiers.every((terms) => fields.some(({ text }) => terms.some((term) => contains(text, term))))) {
       for (const variant of variants) score = Math.max(score, scorePage(fields, variant));
     }
-    const tutorial = score > 0 && isTutorial(fields);
-    if (score > 0 && original && tutorial === original.tutorial) score += 100;
-    return { page, score, fields, tutorial };
+    if (score > 0 && original && isTutorial(fields) === original.tutorial) score += 100;
+    return { page, score };
   }).filter((row) => row.score > 0);
   const seen = (page: RecallPage) => Number.isFinite(page.lastSeen) ? page.lastSeen ?? 0 : 0;
   const visits = (page: RecallPage) => Number.isFinite(page.visitCount) ? Math.max(0, page.visitCount ?? 0) : 0;
@@ -214,9 +214,5 @@ export function search(state: Library, query: string, range: TimeRange, extraTer
     || seen(right.page) - seen(left.page)
     || Number(right.page.tabId !== undefined) - Number(left.page.tabId !== undefined)
     || left.page.url.localeCompare(right.page.url));
-  return (text ? rows : rows.slice(0, 4)).map(({ page, fields, tutorial }) => {
-    if (original) return withPurpose(page, fields, tutorial);
-    const recentFields = pageFields(page);
-    return withPurpose(page, recentFields, isTutorial(recentFields));
-  });
+  return (text ? rows : rows.slice(0, 4)).map(({ page }) => page);
 }
