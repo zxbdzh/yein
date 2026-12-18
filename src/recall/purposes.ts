@@ -32,6 +32,18 @@ const appliances = [
 const forecastContext = ['今天', '昨天', '明天', '今日', '实时', '当地', '好不好', '情况', '预报', 'today', 'tomorrow'];
 const readAloud = ['朗读', '读出', '读给', '念出', '念给', '读一读', '转语音', '转成语音', 'read aloud'];
 
+// 只登记能直接操作的 HTTPS 页面。域名相同的说明页或下载页不能据此推断在线能力。
+export const onlineTools = new Map([
+  ['https://excalidraw.com/', 'flowchart editor'],
+  ['https://app.diagrams.net/', 'flowchart editor'],
+  ['https://translate.google.com/', 'translator'],
+  ['https://www.deepl.com/zh/translator', 'translator'],
+  ['https://www.speedtest.net/', 'speed test'],
+  ['https://wordcounter.net/', 'word counter'],
+  ['https://www.desmos.com/calculator', 'graphing calculator'],
+  ['https://www.iloveimg.com/compress-image', 'image compressor']
+]);
+
 // aliases 是明确叫法，parts 允许对象和操作分开出现。一个宽泛词不能单独证明网页用途。
 export const topics: Topic[] = [
   { purpose: '移除图片背景', context: ['照片', '图片', '图像', '图', '照片上', '图片上'], aliases: ['抠图', '去背景', '移除背景', '去掉背景', '去除背景', '背景移除', '背景去除', 'remove background', 'background removal', 'background remover', 'rembg', 'remove.bg'], parts: [['背景', 'background'], ['去掉', '去除', '移除', '删掉', '删除', 'remove', 'remover', 'removal']], alternatives: ['image cutout', 'transparent background'] },
@@ -65,7 +77,7 @@ export const topics: Topic[] = [
   { directional: true, purpose: 'HTML 转 Markdown', context: ['convert', '格式', '文件'], aliases: ['html to markdown', 'html-to-markdown', 'html转markdown', 'html to md'] },
   { purpose: '管理待办事项', aliases: ['待办', '待办清单', '任务清单', 'todo list', 'to-do list', 'task manager', 'todoist'] },
   { purpose: '番茄钟计时', context: ['专注', '计时', '学习', '工作'], aliases: ['番茄钟', '番茄工作法', '专注计时', '专注钟', 'pomodoro', 'pomofocus', 'focus timer'] },
-  { purpose: '测试网络速度', context: ['看看', '有', '多快'], aliases: ['网速测试', '测网速', '测速', 'speed test', 'speedtest'], parts: [['网络', '宽带', '网速', '带宽', '网', 'internet', 'network', 'bandwidth'], ['测速', '多快', '测一下', '测测', '测', '速度', 'speed']] },
+  { purpose: '测试网络速度', context: ['看看', '有', '多快'], aliases: ['网速测试', '测试网速', '测网速', '测速', 'speed test', 'speedtest'], parts: [['网络', '宽带', '网速', '带宽', '网', 'internet', 'network', 'bandwidth'], ['测速', '多快', '测一下', '测测', '测', '速度', 'speed']] },
   { purpose: '传输文件', context: ['手机', '电脑', '之间', '和', '从', '到', '互相', '文件', '给', '朋友'], aliases: ['文件传输', '传文件', '发送文件', 'file transfer', 'send files', 'snapdrop', 'pairdrop'], parts: [['文件', '资料', 'files', 'file'], ['发给', '互传', '传送', '传输', '传给', '分享', '传到', '发送', 'transfer', 'send', 'share']] },
   { purpose: '编辑图片', aliases: ['修图', '修照片', '修相片', 'p图', '修饰照片', '图片编辑', '照片编辑', '图像编辑', 'photo editor', 'image editor', 'photo editing', 'photopea', 'pixlr'], parts: [images, edit] },
   { purpose: '调整图片尺寸', aliases: ['改尺寸', '调整图片大小', '调整尺寸', '图片缩放', 'image resizer', 'resize image'], parts: [images, ['尺寸', '改大小', '调大小', '改分辨率', 'resize', 'resizer', 'resizing']] },

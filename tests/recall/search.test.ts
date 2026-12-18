@@ -221,6 +221,23 @@ describe('recall search', () => {
     expect(search(library([tool, unrelated]), 'tools.example.test 抠图', 'all', ['抠图'])).toEqual([]);
   });
 
+  it.each([
+    ['在线翻译文字', 'https://www.deepl.com/zh/translator'],
+    ['在线翻译', 'https://translate.google.com/'],
+    ['在线测试网速', 'https://www.speedtest.net/'],
+    ['在线统计字数', 'https://wordcounter.net/'],
+    ['在线图形计算器', 'https://www.desmos.com/calculator'],
+    ['在线压缩照片', 'https://www.iloveimg.com/compress-image']
+  ])('recognizes the verified online tool at %s without labeling the entire host', (query, entry) => {
+    const tool = page('Untitled', { url: entry + '?lang=en#form' });
+    const host = new URL(entry);
+    const label = query.replace('在线', '');
+    const pages = [tool, page(label, { url: new URL('/help', entry).href }), page(label, { url: entry + '/download' }),
+      page(label, { url: entry.replace(host.hostname, host.hostname + '.other.test') }), page(label, { url: 'https://unverified.test/' })];
+    expect(search(library(pages), query, 'all')).toEqual([tool]);
+    expect(search(library(pages), query.replace('在线', '离线'), 'all')).toEqual([]);
+  });
+
   it('only attributes online flowchart editing to known editor pages or explicit evidence', () => {
     const editors = ['https://excalidraw.com/#room', 'https://app.diagrams.net/'].map(url => page('Untitled', { url }));
     const state = library([...editors, page('Excalidraw Whiteboard'), page('Online whiteboard'), page('Flowchart editor'),

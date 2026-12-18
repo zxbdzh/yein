@@ -1,5 +1,5 @@
 import type { Library, RecallPage, TimeRange } from './types';
-import { topics, type Topic } from './purposes';
+import { onlineTools, topics, type Topic } from './purposes';
 
 const topicAliases = topics.flatMap((topic) => topic.aliases.map((alias) => ({ topic, alias })))
   .sort((left, right) => right.alias.length - left.alias.length);
@@ -107,10 +107,8 @@ function pageFields(page: RecallPage): Field[] {
     { text: normalize(page.note ?? ''), weight: 6 },
     { text: normalize(`${page.url} ${decodedUrl}`), weight: 5, intent: true }
   ];
-  // 已知在线编辑器只有主入口能证明用途，帮助页、同名文章和托管站点都不算。
-  if (/^https:\/\/(?:excalidraw\.com|app\.diagrams\.net)\/(?:[?#]|$)/iu.test(page.url)) {
-    fields.push({ text: 'online flowchart editor', weight: 5 });
-  }
+  const tool = onlineTools.get(page.url.replace(/[?#].*$/u, ''));
+  if (tool) fields.push({ text: `online ${tool}`, weight: 5 });
   return fields;
 }
 
