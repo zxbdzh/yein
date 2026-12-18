@@ -6,11 +6,15 @@
 
 [中文](README.md)
 
-**2.0 · Find a page again by what you used it for.**
+**2.1 · Save a page with a note about what it’s for. Find it again with the same words.**
 
 </div>
 
-Click the extension or use its assigned shortcut (suggested `Ctrl+Shift+K`). Search bookmarks and open tabs together. Use the arrow keys to select a result and inspect its details, then press Enter to switch to the tab or open the page. The browser handles bookmarking.
+Click the extension or use its assigned shortcut (suggested `Ctrl+Shift+K`). Search bookmarks and open tabs together. Use the arrow keys to select a result and inspect its details, then press Enter to switch to the tab or open the page.
+
+Save the current page from the popup or use `Ctrl+Shift+S` if assigned. The context menu also saves links. The browser bookmark is saved immediately. Add a short purpose to search for later, or click the suggested folder to move the bookmark. Ignoring the suggestion leaves the bookmark in place.
+
+The shortcut and context menu use temporary access to show a prompt on the current page. If the site blocks it, open the extension to continue. You can also add a purpose to a page saved via the browser star or `Ctrl+D`. Purpose notes stay on this device until cleared or the bookmark is deleted or its URL changes. Clearing history leaves them intact.
 
 History is optional and only confirmed local visits qualify. Separately enabled page summaries require 10 seconds in the foreground and expire within 30 days. Local expansion works offline. Only an explicit model search sends the current query with fixed instructions to your configured endpoint. Model settings and summaries stay in a separate local database without additional encryption.
 
