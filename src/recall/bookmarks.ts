@@ -1,6 +1,19 @@
 import Dexie from 'dexie';
 import type { BookmarkMetadata } from '../storage/types';
 import type { RecallPage } from './types';
+import { privateValues } from './private-store';
+
+export const savedPurposePrefix = 'bookmark-purpose:';
+export const savedPurposeKey = (id: string, url: string) => `${savedPurposePrefix}${encodeURIComponent(id)}:${url}`;
+
+// 大部分书签没有手写用途，只读取实际写过的记录，避免每次打开弹窗都逐条查库。
+export async function readSavedPurposes() {
+  const purposes = new Map<string, string>();
+  await privateValues.where(':id').startsWith(savedPurposePrefix).each((value, cursor) => {
+    if (typeof value === 'string') purposes.set(cursor.primaryKey, value);
+  });
+  return purposes;
+}
 
 export function isWebUrl(value: string): boolean {
   try {
@@ -25,7 +38,7 @@ async function readMetadata(ids: string[]) {
   }
 }
 
-export async function readBookmarks(): Promise<RecallPage[]> {
+export async function readBookmarks(cached?: ReadonlyMap<string, string>): Promise<RecallPage[]> {
   const nodes: chrome.bookmarks.BookmarkTreeNode[] = [];
   function visit(tree: chrome.bookmarks.BookmarkTreeNode[]) {
     for (const node of tree) {
@@ -34,15 +47,20 @@ export async function readBookmarks(): Promise<RecallPage[]> {
     }
   }
   visit(await chrome.bookmarks.getTree());
-  const metadata = await readMetadata(nodes.map(node => node.id));
+  const [metadata, purposes] = await Promise.all([
+    readMetadata(nodes.map(node => node.id)),
+    cached ?? readSavedPurposes().catch(() => new Map<string, string>())
+  ]);
   return nodes.map((node, i) => {
     const item = metadata[i];
     const note = [item?.note, ...(Array.isArray(item?.tags) ? item.tags : [])]
       .filter(word => typeof word === 'string' && word).join(' · ');
     const summary = typeof item?.summary === 'string' ? item.summary : '';
+    const purpose = purposes.get(savedPurposeKey(node.id, node.url!)) || summary;
     return {
       url: node.url!, title: node.title || node.url!, bookmarked: true, history: false,
-      ...(summary ? { purpose: summary, description: summary } : {}),
+      ...(summary ? { description: summary } : {}),
+      ...(purpose ? { purpose } : {}),
       ...(note ? { note } : {})
     };
   });

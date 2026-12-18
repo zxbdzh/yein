@@ -1,0 +1,183 @@
+import { isWebUrl, readSavedPurposes, savedPurposeKey, savedPurposePrefix } from './bookmarks';
+import { privateValues } from './private-store';
+import { purposeLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
+
+type Node = chrome.bookmarks.BookmarkTreeNode;
+let pending: Promise<unknown> = Promise.resolve();
+
+// 三个入口及清理共用队列，避免重复创建和清理覆盖刚写入的用途。
+function serialize<T>(work: () => Promise<T>): Promise<T> {
+  const result = pending.then(work);
+  pending = result.catch(() => undefined);
+  return result;
+}
+
+function validUrl(url: unknown): url is string {
+  return typeof url === 'string' && /^https?:\/\//iu.test(url)
+    && !/[\s\p{Cc}]/u.test(url) && isWebUrl(url);
+}
+
+function checkRef(ref: BookmarkRef): void {
+  if (!ref || typeof ref.id !== 'string' || !ref.id || typeof ref.parentId !== 'string'
+    || !ref.parentId || !validUrl(ref.url)) throw new Error('收藏引用无效');
+}
+
+async function current(ref: BookmarkRef): Promise<Node> {
+  const [node] = await chrome.bookmarks.get(ref.id);
+  if (!node || node.id !== ref.id || node.url !== ref.url || node.parentId !== ref.parentId) {
+    throw new Error('书签已删除或发生变化，请重新收藏查看');
+  }
+  return node;
+}
+
+function flatten(tree: Node[]): Node[] {
+  return tree.flatMap(node => [node, ...flatten(node.children ?? [])]);
+}
+
+function tokens(value: string): Set<string> {
+  const words = value.normalize('NFKC').toLowerCase().match(/[a-z0-9]{2,}|[\p{Script=Han}]+/gu) ?? [];
+  return new Set(words.flatMap(word => /\p{Script=Han}/u.test(word)
+    ? Array.from({ length: Math.max(0, word.length - 1) }, (_, i) => word.slice(i, i + 2)) : [word]));
+}
+
+async function describe(node: Node, created = false): Promise<SavedBookmark> {
+  const [tree, purposes] = await Promise.all([
+    chrome.bookmarks.getTree().catch(() => []),
+    readSavedPurposes().catch(() => new Map<string, string>())
+  ]);
+  const nodes = flatten(tree);
+  const byId = new Map(nodes.map(item => [item.id, item]));
+  const path = (id: string): string => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let folder = byId.get(id);
+    while (folder && !seen.has(folder.id)) {
+      seen.add(folder.id);
+      if (folder.title) names.unshift(folder.title);
+      folder = folder.parentId ? byId.get(folder.parentId) : undefined;
+    }
+    return names.join(' / ');
+  };
+  const writable = (folder: Node): boolean => {
+    if (folder.url !== undefined || folder.parentId === undefined) return false;
+    let ancestor: Node | undefined = folder;
+    while (ancestor) {
+      if (ancestor.unmodifiable) return false;
+      ancestor = ancestor.parentId ? byId.get(ancestor.parentId) : undefined;
+    }
+    return true;
+  };
+  const purpose = purposes.get(savedPurposeKey(node.id, node.url!)) ?? '';
+  // 右键收藏链接时标题可能就是网址，不能因为两个网址都有 https 或 com 就推荐目录。
+  const label = (item: Node) => item.title === item.url ? '' : item.title;
+  const text = `${label(node)} ${purpose}`.normalize('NFKC').toLowerCase();
+  const source = tokens(text);
+  const host = new URL(node.url!).hostname;
+  const scores = new Map<string, number>();
+  for (const item of nodes) {
+    if (!item.url) {
+      const name = item.title.trim().normalize('NFKC').toLowerCase();
+      if (name.length >= 2 && text.includes(name) && writable(item)) scores.set(item.id, 8);
+      continue;
+    }
+    if (item.id === node.id || !item.parentId || !isWebUrl(item.url)) continue;
+    const folder = byId.get(item.parentId);
+    if (!folder || !writable(folder)) continue;
+    const sameSite = new URL(item.url).hostname === host;
+    const peer = `${label(item)} ${purposes.get(savedPurposeKey(item.id, item.url)) ?? ''}`;
+    const overlap = [...tokens(peer)].filter(word => source.has(word)).length;
+    // 一个目录只取最强的一条证据，避免大量标题里相同的泛词压过同站书签。
+    if (!sameSite && overlap < 2) continue;
+    const score = Number(sameSite) * 4 + Math.min(overlap, 3);
+    scores.set(folder.id, Math.max(scores.get(folder.id) ?? 0, score));
+  }
+  const ranked = [...scores].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  // 同分时缺乏唯一依据，留在当前目录。
+  const suggested = ranked[0] && ranked[0][0] !== node.parentId && ranked[0][1] > (ranked[1]?.[1] ?? 0)
+    ? { id: ranked[0][0], path: path(ranked[0][0]) } : undefined;
+  return {
+    id: node.id, url: node.url!, title: node.title, parentId: node.parentId!,
+    folder: path(node.parentId!), purpose, created, ...(suggested ? { suggested } : {})
+  };
+}
+
+export async function quickSave(input: { url: string; title: string }): Promise<SavedBookmark> {
+  if (!input || !validUrl(input.url) || typeof input.title !== 'string') throw new Error('只能收藏普通网页');
+  const url = new URL(input.url).href;
+  return serialize(async () => {
+    const existing = (await chrome.bookmarks.search({ url })).find(node => node.url === url);
+    // 不传 parentId，由浏览器决定默认目录；旧书签的标题和位置保持原样。
+    const node = existing ?? await chrome.bookmarks.create({ url, title: input.title || url });
+    return describe(node, !existing);
+  });
+}
+
+export async function readSaved(ref: BookmarkRef): Promise<SavedBookmark> {
+  checkRef(ref);
+  return serialize(async () => describe(await current(ref)));
+}
+
+export async function editSaved(ref: BookmarkRef, change: SaveChange): Promise<SavedBookmark> {
+  checkRef(ref);
+  if (!change || typeof change !== 'object' || Object.keys(change).length !== 1) throw new Error('收藏修改无效');
+  if ('purpose' in change) {
+    if (typeof change.purpose !== 'string' || [...change.purpose].length > purposeLimit) {
+      throw new Error(`用途最多 ${purposeLimit} 字`);
+    }
+  } else if (!('moveTo' in change) || typeof change.moveTo !== 'string' || !change.moveTo) {
+    throw new Error('收藏修改无效');
+  }
+  return serialize(async () => {
+    const node = await current(ref);
+    if (node.unmodifiable) throw new Error('此书签不可修改');
+    if ('purpose' in change) {
+      const key = savedPurposeKey(ref.id, ref.url);
+      if (change.purpose) await privateValues.put(change.purpose, key);
+      else await privateValues.delete(key);
+      // 同期改名或移动不能抹掉用途。网址变更与删除由同一队列中的清理事件处理。
+      return describe(await current(ref));
+    }
+    const saved = await describe(node);
+    if (saved.suggested?.id !== change.moveTo) throw new Error('推荐目录已失效，请重新查看');
+    const [folder] = await chrome.bookmarks.get(change.moveTo);
+    if (!folder || folder.url !== undefined || folder.parentId === undefined || folder.unmodifiable) {
+      throw new Error('推荐目录不可写');
+    }
+    await current(ref);
+    const moved = await chrome.bookmarks.move(ref.id, { parentId: change.moveTo });
+    return describe(moved);
+  });
+}
+
+const purposeRecords = (id?: string) => privateValues.where(':id').startsWith(
+  id === undefined ? savedPurposePrefix : `${savedPurposePrefix}${encodeURIComponent(id)}:`
+);
+let installed: typeof chrome.bookmarks.onRemoved | undefined;
+
+export function installSavedCleanup(): void {
+  if (installed === chrome.bookmarks.onRemoved) return;
+  installed = chrome.bookmarks.onRemoved;
+  const cleanup = (work: () => Promise<unknown>) => {
+    void serialize(work).catch(() => console.warn('清理收藏用途失败'));
+  };
+  chrome.bookmarks.onRemoved.addListener((id, info) => cleanup(async () => {
+    for (const node of [{ id }, ...flatten(info.node.children ?? [])]) await purposeRecords(node.id).delete();
+  }));
+  chrome.bookmarks.onChanged.addListener((id, change) => {
+    // Chromium 只改标题也会附带当前网址。只清除同一 ID 已不再使用的网址。
+    const url = change.url;
+    if (url !== undefined) cleanup(async () => {
+      const keep = savedPurposeKey(id, url);
+      const keys = await purposeRecords(id).primaryKeys();
+      await privateValues.bulkDelete(keys.filter(key => key !== keep));
+    });
+  });
+  // 后台休眠期间发生的删除和网址变更，在唤醒时补清理。
+  cleanup(async () => {
+    const keys = await purposeRecords().primaryKeys();
+    if (!keys.length) return;
+    const tree = flatten(await chrome.bookmarks.getTree());
+    const alive = new Set(tree.filter(node => node.url).map(node => savedPurposeKey(node.id, node.url!)));
+    await privateValues.bulkDelete(keys.filter(key => !alive.has(key)));
+  });
+}

@@ -1,4 +1,5 @@
-import { isWebUrl, readBookmarks } from './bookmarks';
+import { liveQuery } from 'dexie';
+import { isWebUrl, readBookmarks, readSavedPurposes } from './bookmarks';
 import { hasHistoryPermission, readLocalHistory } from './history';
 import type { Library, RecallPage } from './types';
 
@@ -9,6 +10,7 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   let historyTimer: ReturnType<typeof setTimeout> | undefined;
   let bookmarks: RecallPage[] = [];
+  let purposes: ReadonlyMap<string, string> | undefined;
   let tabs: chrome.tabs.Tab[] = [];
   const history = new Map<string, RecallPage>();
   let activeTabId: number | undefined;
@@ -122,7 +124,7 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
     }).catch(() => {
       if (generation === id) { tabs = []; warning = '标签页暂不可用'; publish(); }
     });
-    void readBookmarks().then(pages => {
+    void readBookmarks(purposes).then(pages => {
       if (disposed || generation !== id) return;
       bookmarks = pages;
       publish();
@@ -146,6 +148,13 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
     }, 50);
   };
 
+  const purposeSubscription = liveQuery(readSavedPurposes).subscribe({
+    next(values) {
+      if (purposes || values.size) scheduleBase();
+      purposes = values;
+    },
+    error: () => { purposes = undefined; }
+  });
   publish();
   void refreshBase();
   void refreshHistory();
@@ -162,6 +171,7 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
 
   return () => {
     disposed = true;
+    purposeSubscription.unsubscribe();
     ++generation;
     ++historyGeneration;
     if (refreshTimer !== undefined) clearTimeout(refreshTimer);
