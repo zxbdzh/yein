@@ -40,11 +40,7 @@ function tokens(value: string): Set<string> {
     ? Array.from({ length: Math.max(0, word.length - 1) }, (_, i) => word.slice(i, i + 2)) : [word]));
 }
 
-async function describe(node: Node, created = false): Promise<SavedBookmark> {
-  const [tree, purposes] = await Promise.all([
-    chrome.bookmarks.getTree().catch(() => []),
-    readSavedPurposes().catch(() => new Map<string, string>())
-  ]);
+function bookmarkIndex(tree: Node[]) {
   const nodes = flatten(tree);
   const byId = new Map(nodes.map(item => [item.id, item]));
   const path = (id: string): string => {
@@ -67,12 +63,29 @@ async function describe(node: Node, created = false): Promise<SavedBookmark> {
     }
     return true;
   };
+  return { nodes, byId, path, writable };
+}
+
+export async function availableFolders() {
+  const { nodes, path, writable } = bookmarkIndex(await chrome.bookmarks.getTree());
+  return nodes.filter(node => node.title.trim() && node.parentId !== '0' && writable(node))
+    .map(node => ({ id: node.id, path: path(node.id) }));
+}
+
+async function describe(node: Node, created = false): Promise<SavedBookmark> {
+  const [tree, purposes] = await Promise.all([
+    chrome.bookmarks.getTree().catch(() => []),
+    readSavedPurposes().catch(() => new Map<string, string>())
+  ]);
+  const { nodes, byId, path, writable } = bookmarkIndex(tree);
   const purpose = purposes.get(savedPurposeKey(node.id, node.url!)) ?? '';
   // 右键收藏链接时标题可能就是网址，不能因为两个网址都有 https 或 com 就推荐目录。
   const label = (item: Node) => item.title === item.url ? '' : item.title;
   const text = `${label(node)} ${purpose}`.normalize('NFKC').toLowerCase();
   const source = tokens(text);
-  const host = new URL(node.url!).hostname;
+  const { hostname, pathname } = new URL(node.url!);
+  // 讨论区里同一站点可以承载完全不同的主题，同站本身不能说明收藏用途。
+  const discussion = /\/(?:t|topics?|threads?|discussions?|posts?|issues)\//iu.test(pathname);
   const scores = new Map<string, number>();
   for (const item of nodes) {
     if (!item.url) {
@@ -83,7 +96,7 @@ async function describe(node: Node, created = false): Promise<SavedBookmark> {
     if (item.id === node.id || !item.parentId || !isWebUrl(item.url)) continue;
     const folder = byId.get(item.parentId);
     if (!folder || !writable(folder)) continue;
-    const sameSite = new URL(item.url).hostname === host;
+    const sameSite = !discussion && new URL(item.url).hostname === hostname;
     const peer = `${label(item)} ${purposes.get(savedPurposeKey(item.id, item.url)) ?? ''}`;
     const overlap = [...tokens(peer)].filter(word => source.has(word)).length;
     // 一个目录只取最强的一条证据，避免大量标题里相同的泛词压过同站书签。
@@ -117,7 +130,9 @@ export async function readSaved(ref: BookmarkRef): Promise<SavedBookmark> {
   return serialize(async () => describe(await current(ref)));
 }
 
-export async function editSaved(ref: BookmarkRef, change: SaveChange): Promise<SavedBookmark> {
+export async function editSaved(
+  ref: BookmarkRef, change: SaveChange, approved?: { id: string; path: string }
+): Promise<SavedBookmark> {
   checkRef(ref);
   if (!change || typeof change !== 'object' || Object.keys(change).length !== 1) throw new Error('收藏修改无效');
   if ('purpose' in change) {
@@ -137,8 +152,11 @@ export async function editSaved(ref: BookmarkRef, change: SaveChange): Promise<S
       // 同期改名或移动不能抹掉用途。网址变更与删除由同一队列中的清理事件处理。
       return describe(await current(ref));
     }
-    const saved = await describe(node);
-    if (saved.suggested?.id !== change.moveTo) throw new Error('推荐目录已失效，请重新查看');
+    // 模型推荐只认后台会话中保存的最新目录，点击前目标或任一父目录改名都必须重选。
+    const destination = approved
+      ? (await availableFolders()).find(item => item.id === approved.id && item.path === approved.path)
+      : (await describe(node)).suggested;
+    if (destination?.id !== change.moveTo) throw new Error('推荐目录已失效，请重新查看');
     const [folder] = await chrome.bookmarks.get(change.moveTo);
     if (!folder || folder.url !== undefined || folder.parentId === undefined || folder.unmodifiable) {
       throw new Error('推荐目录不可写');

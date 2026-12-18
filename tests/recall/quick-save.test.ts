@@ -112,3 +112,10 @@ it('只有用途指向已有目录时才推荐，清空或删除整层目录会�
   expect((await readSaved(moved)).purpose).toBe('');
   expect(await privateValues.count()).toBe(0);
 });
+
+it('不同主题的论坛帖子不会只因同站就推荐到已有的资讯目录', async () => {
+  unrelated.children.push({ id: '5', title: '社区公告', url: 'https://forum.test/t/topic/123', parentId: '4' });
+  const saved = await quickSave({ title: '开源远控 Remote Control', url: 'https://forum.test/t/topic/987' });
+  expect(saved.suggested).toBeUndefined();
+  expect((await editSaved(saved, { purpose: '商品修图' })).suggested?.id).toBe('3');
+});
