@@ -98,6 +98,7 @@ async function prune() {
   if (!settings.enabled) return;
   if (!await canTrack()) {
     await changeSettings({ ...settings, enabled: false });
+    await releasePageAccess();
     return;
   }
   // 时间段删除可能保留同网址的其他访问。保护核验期间刚更新的简述。
@@ -171,8 +172,7 @@ export function installSummaryWorker(ready: Promise<void> = Promise.resolve()) {
       pageAccess.origins.includes(origin) || origin === '<all_urls>' || origin === '*://*/*')) {
       void readSummarySettings().then(async settings => {
         await changeSettings({ ...settings, enabled: false });
-        // 从浏览器撤销历史权限时不会经过设置页，后台也要收回简述的访问权限。
-        if (grant.permissions?.includes('history')) await releasePageAccess();
+        await releasePageAccess();
       });
     } else if (origins.length) {
       // 站点级撤权不一定会撤销整个通配权限，须同时作废该站点正在计时的采集。

@@ -28,7 +28,12 @@ function setup() {
   let allowed = true;
   vi.stubGlobal('chrome', {
     permissions: {
-      contains: async () => allowed, remove: async () => { allowed = false; return true; },
+      contains: async () => allowed,
+      getAll: async () => ({ origins: ['http://*/*', 'https://*/*'] }),
+      remove: async (grant: chrome.permissions.Permissions) => {
+        if (grant.permissions?.includes('history')) allowed = false;
+        return true;
+      },
       onRemoved, onAdded: event()
     },
     tabs: { get: async () => tab, onActivated, onUpdated: event() },
@@ -56,6 +61,17 @@ it('releases broad site access when history is revoked outside the extension', a
   api.revokeHistory();
   await vi.waitFor(() => expect(remove).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] }));
   expect(await store.get('page:' + url)).toBeUndefined();
+  expect(await getSummarySettings()).toEqual({ ...enabled, enabled: false });
+});
+
+it.each(['http', 'https'])('releases the other protocol after losing %s access', async scheme => {
+  const api = setup();
+  const remaining = scheme === 'http' ? 'https://*/*' : 'http://*/*';
+  vi.spyOn(chrome.permissions, 'getAll').mockImplementation(async () => ({ origins: [remaining, 'https://model.test/*'] }));
+  const remove = vi.spyOn(chrome.permissions, 'remove');
+  await saveSummarySettings(enabled);
+  api.revoke(`${scheme}://*/*`);
+  await vi.waitFor(() => expect(remove.mock.calls).toEqual([[{ origins: [remaining] }]]));
   expect(await getSummarySettings()).toEqual({ ...enabled, enabled: false });
 });
 

@@ -13,7 +13,7 @@ vi.mock('../../src/recall/summaries', () => ({
   clearSummaries: vi.fn(), saveSummarySettings: vi.fn()
 }));
 
-const permissions = { contains: vi.fn(), request: vi.fn(), remove: vi.fn() };
+const permissions = { contains: vi.fn(), getAll: vi.fn(), request: vi.fn(), remove: vi.fn() };
 const model = { endpoint: 'https://text.example.test/v1/chat/completions', model: 'test', apiKey: '' };
 beforeEach(() => {
   vi.stubGlobal('chrome', {
@@ -70,7 +70,7 @@ it('keeps history separate from page access and retires summaries before reporti
   expect(permissions.request).toHaveBeenCalledWith({ permissions: ['history'] });
   await expect(saveSummary({ enabled: true, excludedDomains: [] })).rejects.toThrow();
   expect(saveSummarySettings).not.toHaveBeenCalled();
-  permissions.contains.mockImplementation(async grant => Boolean(grant.origins));
+  permissions.getAll.mockResolvedValue({ origins: ['http://*/*', 'https://*/*'] });
   expect(await setHistory(false)).toBe(false);
   expect(saveSummarySettings).toHaveBeenCalledWith({ enabled: false, excludedDomains: ['skip.test'] });
   expect(permissions.remove).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
