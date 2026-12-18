@@ -8,8 +8,8 @@ export interface Topic {
 }
 
 const images = ['图片', '照片', '相片', '图像', '图档', 'image', 'images', 'photo', 'photos', 'picture', 'pictures', 'png', 'jpg', 'jpeg', 'webp'];
-const compress = ['压缩', '压小', '变小', '减小', '缩小', '瘦身', 'compress', 'compression', 'compressor', 'reduce size', 'reduce the size'];
-const sizeContext = ['文件', '体积', '太大', '过大', '有点大', '太占空间', 'file', 'size', 'too', 'big', 'large', 'is', 'it'];
+const compress = ['压缩', '压小', '变小', '减小', '减少', '缩小', '瘦身', 'compress', 'compression', 'compressor', 'reduce size', 'reduce the size'];
+const sizeContext = ['文件', '体积', '大小', '太大', '过大', '有点大', '太占空间', 'file', 'size', 'too', 'big', 'large', 'is', 'it'];
 const edit = ['编辑', '修改', '美化', 'edit', 'editing', 'editor'];
 const merge = ['合并', '合成', '拼成', '拼接', '合到', '合在', '并成', '合为', 'merge', 'merger', 'combine', 'join'];
 const compare = ['对比', '比较', '比对', '差异', '区别', '不同', '不一样', 'diff', 'difference', 'compare', 'comparison'];
@@ -51,7 +51,7 @@ export const topics: Topic[] = [
   { purpose: '语音转文字', aliases: ['语音转文字', '语音转成文字', '音频转文字', '音频转成文字', '录音转文字', '录音转成文字', '音频转文本', '语音识别', 'speech to text', 'audio transcription', 'transcribe audio'] },
   { purpose: '文字转语音', context: ['让', '电脑', '手机', '听听', '听', '给我', '来'], aliases: ['文字转语音', '文本转语音', '文字朗读', '语音合成', 'text to speech', 'text-to-speech', 'tts'], parts: [writing, readAloud] },
   { purpose: '转录视频', aliases: ['视频转文字', '视频转录', 'video transcription', 'video to text', 'transcribe video', 'video transcript'] },
-  { purpose: '翻译文字', context: ['文本', '文字', '网页', '句子', '单词'], aliases: ['翻译', 'translation', 'translator', 'translate', 'deepl'] },
+  { purpose: '翻译文字', context: ['文本', '文字', '网页', '句子', '单词', '临时', '短句', '话', '句', '原文', 'sentence', 'sentences', 'text'], aliases: ['翻译', 'translation', 'translator', 'translate', 'deepl'] },
   { purpose: '挑选配色', aliases: ['配色', '调色板', 'color palette', 'colour palette', 'coolors', 'colorhunt'] },
   { purpose: '查找字体', aliases: ['字体', 'font', 'fonts', 'google fonts'] },
   { purpose: '查找图标', aliases: ['图标', 'icon', 'icons', 'lucide', 'iconify'] },
@@ -94,6 +94,8 @@ export const topics: Topic[] = [
   { purpose: '计算日期间隔', context: ['一', '两', '之间', '几', '还', '有', '天数'], aliases: ['日期间隔', '日期差', 'date duration', 'date difference'], parts: [['天', '日期', 'dates'], ['之间隔', '间隔', '隔了', '相隔', '相差', '相距', 'between']] },
   { purpose: '恢复关闭的标签页', context: ['刚', '刚刚', '刚才', '关闭', '关掉', '关了', '误关', '浏览器', '上次', '不小心'], aliases: ['恢复会话', 'reopen closed tab', 'restore tabs'], parts: [['标签页', '标签', '窗口', '网页', '页面', 'tab', 'tabs', 'window', 'session'], ['找回来', '找回', '恢复', '还原', '重新打开', '重开', 'restore', 'reopen']] },
   { purpose: '查菜谱', context: ['家常', '大全', '做法', '做菜', '美食'], aliases: ['菜谱', '食谱', '家常菜', 'recipe', 'recipes'] },
+  { purpose: '培养面包酵种', context: ['面包', '喂养', '喂', '养护', '续种', '培养', '制作', '维护', '保存'], aliases: ['天然酵种', '面包酵种', '天然酵母种', '酸种', '鲁邦种', '酵种', 'sourdough starter', 'sourdough culture', 'levain'] },
+  { purpose: '烧烫伤资料', context: ['被', '开水', '热水', '后', '以后', '处理', '方法', '办', '急救', '护理'], aliases: ['烧烫伤', '烫伤', '烧伤', 'burns and scalds', 'scalds', 'burn injuries', 'burn injury', 'burn care', 'burn treatment', 'first aid for burns'] },
   { purpose: '查询地图', details: cities, aliases: ['地图', '行车路线', '导航路线', 'maps', 'openstreetmap', 'map directions'] },
   { purpose: '查询词义', context: ['意思', '含义', '释义', '怎么读', '什么意思'], aliases: ['词典', '字典', '查单词', '查词', 'dictionary', 'thesaurus'], parts: [['单词', '词语', 'word'], ['意思', '含义', '释义', 'meaning', 'definition']] },
   { purpose: '计时', aliases: ['倒计时', '计时器', '秒表', 'stopwatch', 'timer', 'countdown'] },

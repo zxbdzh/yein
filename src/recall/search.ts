@@ -142,6 +142,13 @@ function prepareQuery(text: string) {
     .replace(/空气(?:怎么样|好不好|如何)/gu, '空气质量')
     .replace(/怎么样/gu, '如何')
     .replace(/(pdf|word|markdown|html)\s*(?:(?:怎么|如何)\s*)?(?:转换?[成为]?|变成)\s*(?=pdf|word|markdown|html)/gu, '$1 to ');
+  // 查词时把原单词保留到补搜结束，单独命中「词典」或相似拼写都不够。
+  const lookup = request.match(/^(?:查查|查询|查|单词)?\s*([a-z][a-z'-]+)\s*的?(?:用法|词义|释义|含义|意思|是什么意思|什么意思|怎么读|发音|例句)[?？]?$/u);
+  if (lookup) {
+    requiredQualifiers.push([lookup[1]!], ['用法', '词义', '释义', '含义', '意思', '怎么读', '发音', '例句', '词典', '字典',
+      'dictionary', 'meaning', 'definition', 'usage', 'pronunciation', 'example sentences']);
+    return { text, matchedTopics: [], requiredQualifiers, tutorial, words: [] };
+  }
   let remainder = removeTerms(request, [...requiredQualifiers.flat(), ...tutorialTerms, ...toolTerms]);
   if (requiredQualifiers.includes(noSignup)) {
     remainder = remainder.replace(/\breceive (?:an )?email\b|接?收邮件/gu, '临时邮箱');
@@ -171,7 +178,7 @@ function prepareQuery(text: string) {
     const optional = [...fillers, ...matchedTopics.flatMap(topic => topic.context ?? [])];
     // 只丢弃完全由语气词和上下文组成的片段，避免把「阿里」截成「阿」。
     remainder = remainder.replace(/[^\s,，、。!?！？]+/gu, word => {
-      const phrase = word.replace(/(?:\d+|[一两二三四五六七八九十百]+)(?:分钟|秒钟?|小时|张|段|份|个)/gu, ' ');
+      const phrase = word.replace(/(?:\d+|[一两二三四五六七八九十百]+)(?:分钟|秒钟?|小时|张|小?段|句|份|个)/gu, ' ');
       return removeTerms(phrase, optional).trim() ? word : ' ';
     });
   }

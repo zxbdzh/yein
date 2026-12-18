@@ -153,6 +153,33 @@ describe('recall search', () => {
     expect(search(library([page(other), target]), query, 'all')).toEqual([target]);
   });
 
+  it.each([
+    ['想临时翻译两句话', 'Text Translator', 'Text editor'],
+    ['帮我翻译一小段话', 'Translation', 'Word counter'],
+    ['压小相片的文件大小', 'Photo Compressor', 'Image resizer'],
+    ['压缩一下视频大小', 'Video compressor', 'Video editor'],
+    ['减少 PDF 文件大小', 'Compress PDF', 'PDF editor'],
+    ['predict 用法', 'Predict | English Dictionary', 'Prediction | English Dictionary'],
+    ['查一下 hesitate 的意思', 'Hesitate – definition and examples', 'Hesitate | Music video'],
+    ['precise怎么读', 'Precise | pronunciation', 'Precision dictionary'],
+    ['merge用法', 'Git merge 用法', 'Git merge request'],
+    ['天然酵种怎么喂', 'Feeding a sourdough starter', 'Sourdough bread recipe'],
+    ['面包酵种的养护', 'Sourdough starter guide', 'How to bake bread'],
+    ['被热水烫伤了怎么办', 'Burns and scalds', 'First aid for cuts'],
+    ['烧伤以后的处理方法', 'First aid for burn injuries', 'Robert Burns poems']
+  ])('finds the subject of %s without confusing a similar page', (query, title, other) => {
+    const hit = page(title, { url: 'https://reference.test/' });
+    expect(search(library([page(other), hit]), query, 'all')).toEqual([hit]);
+  });
+
+  it('retains the looked-up word and explicit limits when expanding a short request', () => {
+    const state = library([page('Borrowing | Dictionary'), page('Lend | Dictionary'), page('Image compressor'), page('Translator')]);
+    expect(search(state, 'borrow 释义', 'all', ['dictionary'])).toEqual([]);
+    expect(search(state, '离线压缩相片大小', 'all', ['compress images'])).toEqual([]);
+    expect(search(state, '临时翻译一段法律条文', 'all')).toEqual([]);
+    expect(search(state, '帮我翻译一句话到日语', 'all')).toEqual([]);
+  });
+
   it('does not drop city, site or offline requirements from conversational queries', () => {
     const state = library([page('Shanghai air quality'), page('Compress photos online'), page('OCR online')]);
     expect(search(state, '北京的空气质量', 'all', ['air quality'])).toEqual([]);
