@@ -137,7 +137,10 @@ function prepareQuery(text: string) {
   // 转换请求中的录屏、截图是原材料，不要求工具还支持捕获屏幕。
   const request = phrase.replace(/^(?:帮我|请帮我|我想|上次)?(?:找一下|找找|找一个|找个|搜一下|搜搜|打开一下|打开那个|查一下)\s*/u, '')
     .replace(/录屏(?=\s*(?:转换?|变|做)成?)/gu, '视频')
-    .replace(/截图(?=.*(?:识别|提取|取字|转成?文字|抠图|压缩|压小|裁剪))/gu, '图片')
+    .replace(/文字(?=(?:提|复制|取|抠)出来)/gu, '字')
+    .replace(/截图(?=.*(?:识别|提取|取字|字(?:提|复制|取|抠)出来|转成?文字|抠图|压缩|压小|裁剪))/gu, '图片')
+    .replace(/空气(?:怎么样|好不好|如何)/gu, '空气质量')
+    .replace(/怎么样/gu, '如何')
     .replace(/(pdf|word|markdown|html)\s*(?:(?:怎么|如何)\s*)?(?:转换?[成为]?|变成)\s*(?=pdf|word|markdown|html)/gu, '$1 to ');
   let remainder = removeTerms(request, [...requiredQualifiers.flat(), ...tutorialTerms, ...toolTerms]);
   if (requiredQualifiers.includes(noSignup)) {
@@ -155,6 +158,16 @@ function prepareQuery(text: string) {
     remainder = removeTerms(remainder, topic.parts.flat());
   }
   if (matchedTopics.length) {
+    // 只忽略句尾的分享意图，保留指定的网站或接收位置。
+    remainder = remainder.replace(/(?:然后|再|方便)(?:分享|发送?|转发)(?:出去)?[。！？]?$/u, '');
+    // 地名和具体物件也要在补搜时匹配，不能只剩「天气」或「清洗」。
+    for (const topic of matchedTopics) {
+      for (const names of topic.details ?? []) {
+        if (!names.some(name => contains(request, name))) continue;
+        requiredQualifiers.push(names);
+        remainder = removeTerms(remainder, names);
+      }
+    }
     const optional = [...fillers, ...matchedTopics.flatMap(topic => topic.context ?? [])];
     // 只丢弃完全由语气词和上下文组成的片段，避免把「阿里」截成「阿」。
     remainder = remainder.replace(/[^\s,，、。!?！？]+/gu, word => {

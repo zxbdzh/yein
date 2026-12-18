@@ -133,6 +133,35 @@ describe('recall search', () => {
     expect(search(library([hit, ...distractors]), query, 'all')).toEqual([hit]);
   });
 
+  it.each([
+    ['把相片压小一点再分享', 'Compress photos', 'Photo gallery'],
+    ['我想把照片缩小再发出去', 'Image compressor', 'Image editor'],
+    ['把截图上的字提出来', 'Image to text', 'Screenshot editor'],
+    ['照片里的文字复制出来', 'Optical character recognition', 'Copy text'],
+    ['恢复刚关掉的标签页', 'Reopen closed tabs', 'Open new tab'],
+    ['之前关闭的网页怎么找回来', 'Restore previous session', 'New window'],
+    ['查查上海的空气质量怎么样', 'Shanghai air quality index', 'Beijing air quality'],
+    ['北京今天的空气好不好', 'Beijing air pollution', 'Beijing weather forecast'],
+    ['深圳明天天气', 'Shenzhen weather', 'Weather in Shanghai'],
+    ['帮我找电热水壶除垢教程', 'How to clean a kettle', 'How to clean a coffee maker'],
+    ['咖啡机里的水垢如何清洗', 'Descale a coffee machine', 'Clean your kettle'],
+    ['两杯糖等于多少克', 'Baking ingredient weight chart', 'Unit converter'],
+    ['一杯面粉换算成克', 'Ingredient weights', 'Flour recipes'],
+    ['两个日期相差几天', 'Days between dates', 'Date and time']
+  ])('keeps the object and action in %s across languages', (query, title, other) => {
+    const target = page(title, { url: 'https://unfamiliar.test/' });
+    expect(search(library([page(other), target]), query, 'all')).toEqual([target]);
+  });
+
+  it('does not drop city, site or offline requirements from conversational queries', () => {
+    const state = library([page('Shanghai air quality'), page('Compress photos online'), page('OCR online')]);
+    expect(search(state, '北京的空气质量', 'all', ['air quality'])).toEqual([]);
+    expect(search(state, '成都的空气质量', 'all')).toEqual([]);
+    expect(search(state, '离线把照片缩小再发', 'all')).toEqual([]);
+    expect(search(state, '图片里的字提出来再发到钉钉', 'all')).toEqual([]);
+    expect(search(state, '把照片发出去', 'all')).toEqual([]);
+  });
+
   it('preserves hostname tokens that resemble tool names and qualifiers', () => {
     const tool = page('App', { url: 'https://tools.example.test/' });
     const online = page('Home', { url: 'https://online.example.test/' });

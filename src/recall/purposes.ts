@@ -3,6 +3,7 @@ export interface Topic {
   aliases: string[];
   parts?: [string[], string[]];
   context?: string[];
+  details?: string[][];
   alternatives?: string[];
 }
 
@@ -16,6 +17,18 @@ const writing = ['文本', '文章', '文字', '两段话', '两段字', 'text',
 const currencies = ['人民币', '美元', '美金', '欧元', '日元', '日币', '英镑', '港币', '港元', '韩元', '台币', '澳元', '加元', '泰铢', 'cny', 'usd', 'eur', 'jpy', 'hkd', 'gbp'];
 const measures = ['公里', '千米', '米', '厘米', '毫米', '英寸', '英尺', '英里', '海里', '平方', '公顷', '千克', '公斤', '克', '斤', '磅', '盎司', '毫升', '公升', '加仑', '华氏度', '摄氏度', '华氏', '摄氏', 'inches', 'miles', 'kilometers', 'pounds', 'kg'];
 const conversion = ['换算', '换成', '换', '转为', '转换', '转成', '转', '等于', '多少', 'convert', 'to'];
+const cities = [
+  ['北京', 'beijing'], ['上海', 'shanghai'], ['广州', 'guangzhou'], ['深圳', 'shenzhen'], ['成都', 'chengdu'],
+  ['武汉', 'wuhan'], ['杭州', 'hangzhou'], ['重庆', 'chongqing'], ['南京', 'nanjing'], ['香港', 'hong kong'],
+  ['台北', 'taipei'], ['东京', 'tokyo'], ['首尔', 'seoul'], ['新加坡', 'singapore'], ['伦敦', 'london'],
+  ['巴黎', 'paris'], ['纽约', 'new york'], ['悉尼', 'sydney']
+];
+const appliances = [
+  ['电热水壶', '电水壶', '烧水壶', '水壶', 'kettle'], ['咖啡机', 'coffee maker', 'coffee machine'],
+  ['烤箱', 'oven'], ['微波炉', 'microwave'], ['冰箱', 'fridge', 'refrigerator'], ['洗衣机', 'washing machine'],
+  ['空调', 'air conditioner'], ['空气炸锅', 'air fryer']
+];
+const forecastContext = ['今天', '昨天', '明天', '今日', '实时', '当地', '好不好', '情况', '预报', 'today', 'tomorrow'];
 const readAloud = ['朗读', '读出', '读给', '念出', '念给', '读一读', '转语音', '转成语音', 'read aloud'];
 
 // aliases 是明确叫法，parts 允许对象和操作分开出现。一个宽泛词不能单独证明网页用途。
@@ -24,7 +37,7 @@ export const topics: Topic[] = [
   { purpose: '压缩图片', context: sizeContext, aliases: ['图片压缩', '压缩图片', '照片压缩', 'image compression', 'compress image', 'image compressor', 'tinypng', 'tinyjpg', 'squoosh'], parts: [images, compress] },
   { purpose: '转换图片格式', aliases: ['图片格式转换', '图片转换', 'image converter', 'convert image', 'heic to jpg', 'webp to png'] },
   { purpose: '放大修复图片', aliases: ['图片放大', '无损放大', '照片修复', 'image upscaler', 'upscale image', 'upscayl'] },
-  { purpose: '识别图片文字', context: ['图片', '照片', '图中', '图上', '文字', '字', '提取', '取出'], aliases: ['文字识别', '图片转文字', '提取文字', '提取图片文字', '识图取字', '识别文字', '图片转文本', 'ocr', 'optical character recognition', 'image to text', 'tesseract'], parts: [images, ['提取字', '取字', '识别', '文字提取', '提取', '转文字', '转成文字', '转成文本', '字转出来', 'extract text']] },
+  { purpose: '识别图片文字', context: ['图片', '照片', '图中', '图上', '上', '文字', '字', '提取', '取出'], aliases: ['文字识别', '图片转文字', '提取文字', '提取图片文字', '识图取字', '识别文字', '图片转文本', 'ocr', 'optical character recognition', 'image to text', 'tesseract'], parts: [images, ['提取字', '取字', '识别', '字提出来', '字复制出来', '字取出来', '字抠出来', '文字提取', '提取', '转文字', '转成文字', '转成文本', '字转出来', 'extract text']] },
   { purpose: '截取屏幕', context: ['电脑', '屏幕', '键盘', '截取'], aliases: ['截图', '截屏', '屏幕截图', 'screenshot', 'screen capture', 'sharex'] },
   { purpose: '录制屏幕', aliases: ['录屏', '屏幕录制', 'screen recorder', 'screen recording'] },
   { purpose: '合并 PDF', aliases: ['合并pdf', 'pdf合并', '合并 pdf', 'pdf 合并', 'merge pdf', 'pdf merger'], parts: [['pdf'], merge] },
@@ -65,6 +78,7 @@ export const topics: Topic[] = [
   { purpose: '生成二维码', context: [...conversion, '网址', '链接', '变成', '做成', '手机', '让', '别人', '扫', '扫码'], aliases: ['二维码', '二维码生成器', 'qr code', 'qrcode', 'qr-code', 'qr generator', 'qr codes'] },
   { purpose: '生成条形码', aliases: ['条码', '条形码', 'barcode', 'bar code'] },
   { purpose: '换算汇率', context: [...currencies, ...conversion, '今天', '实时', '计算'], aliases: ['汇率', '换汇', '外汇换算', '货币转换', '货币换算', 'exchange rates', 'exchange rate', 'currency converter', 'currency conversion', '汇价'], parts: [currencies, conversion] },
+  { purpose: '换算食材重量', aliases: ['食材重量', '烘焙换算', 'ingredient weight', 'ingredient weights', 'baking conversions'], parts: [['面粉', '糖', '盐', '牛奶', '奶油', '黄油', '食材', 'flour', 'sugar', 'butter'], ['杯', '勺', '克', '盎司', 'cup', 'cups', 'grams', 'ounces']], context: [...conversion, '半', '一', '两', '成', '白', '砂', '小', '大'] },
   { purpose: '换算单位', context: [...measures, ...conversion, '一'], aliases: ['单位转换', '单位换算', '换算单位', 'unit conversion', 'unit converter', 'convert units'], parts: [measures, conversion] },
   { purpose: '查询时差', context: ['各地', '几点', '时间', '差多少', '小时'], aliases: ['时差', '时区', '世界时间', '世界时钟', 'time zone', 'timezone', 'world clock', 'time difference'], parts: [['世界', '全球', '各国'], ['几点', '时间', '时钟']] },
   { purpose: '统计字数', context: [...writing, '这段', '这篇', '有', '统计', '数数', '数一数', 'paragraph', 'paragraphs', 'long', 'short', 'essay'], aliases: ['字数', '字符数', '数一数字', '多少字', '几个字', 'word count', 'wordcounter', 'word counter', 'character counter', 'character count'], parts: [writing, ['计数', '统计', '计字', '个字', 'count', 'counter']] },
@@ -74,9 +88,13 @@ export const topics: Topic[] = [
   { purpose: '绘制函数图像', context: ['成', '交点', '坐标', '零点', '求', '计算'], aliases: ['函数图像', '函数图象', '函数图', '函数曲线', '图形计算器', 'graphing calculator', 'graphing tool', 'function plotter', 'desmos', 'geogebra'], parts: [['函数', '数学', '方程', 'function', 'functions'], ['画', '图像', '曲线', '绘制', '绘图', 'plot', 'plotter', 'graph']] },
   { purpose: '查询化学元素', context: ['元素', '化学', '周期表', '数据', '是多少', '氢', '碳', '氧', '铁', '铜', '金', '银', '铝', '锌', '钠', '氯'], aliases: ['元素周期表', '化学元素', '元素表', '原子量', '元素周期', '原子序数', 'periodic table', 'chemical elements', 'ptable'] },
   { purpose: '随机抽取', context: ['转盘', '随机', '抽一个', 'list', 'pick', 'choose', 'select', 'from', 'winner', 'name', 'names'], aliases: ['抽签', '抽奖', '随机选', '随机抽', '随机点名', '随机数', '转盘', 'random picker', 'random number', 'random name', 'wheel of names', 'random.org'], parts: [['randomly', 'random'], ['picker', 'winner', 'name', 'number', 'names']] },
-  { purpose: '查看天气', aliases: ['天气', '天气预报', '气温', 'weather', 'forecast', '降雨', '下雨'] },
+  { purpose: '查看天气', details: cities, context: forecastContext, aliases: ['天气', '天气预报', '气温', 'weather', 'forecast', '降雨', '下雨'] },
+  { purpose: '查询空气质量', details: cities, context: forecastContext, aliases: ['空气质量', '空气污染', '空气指数', '雾霾', 'air quality', 'air pollution', 'aqi', 'pm2.5'] },
+  { purpose: '清洁家电', details: appliances, context: ['水垢', '里面', '上面'], aliases: ['家电清洁', '清洗家电'], parts: [appliances.flat(), ['清理', '清洗', '清洁', '除垢', '去除水垢', 'clean', 'cleaning', 'descale', 'descaling']] },
+  { purpose: '计算日期间隔', context: ['一', '两', '之间', '几', '还', '有', '天数'], aliases: ['日期间隔', '日期差', 'date duration', 'date difference'], parts: [['天', '日期', 'dates'], ['之间隔', '间隔', '隔了', '相隔', '相差', '相距', 'between']] },
+  { purpose: '恢复关闭的标签页', context: ['刚', '刚刚', '刚才', '关闭', '关掉', '关了', '误关', '浏览器', '上次', '不小心'], aliases: ['恢复会话', 'reopen closed tab', 'restore tabs'], parts: [['标签页', '标签', '窗口', '网页', '页面', 'tab', 'tabs', 'window', 'session'], ['找回来', '找回', '恢复', '还原', '重新打开', '重开', 'restore', 'reopen']] },
   { purpose: '查菜谱', context: ['家常', '大全', '做法', '做菜', '美食'], aliases: ['菜谱', '食谱', '家常菜', 'recipe', 'recipes'] },
-  { purpose: '查询地图', aliases: ['地图', '行车路线', '导航路线', 'maps', 'openstreetmap', 'map directions'] },
+  { purpose: '查询地图', details: cities, aliases: ['地图', '行车路线', '导航路线', 'maps', 'openstreetmap', 'map directions'] },
   { purpose: '查询词义', context: ['意思', '含义', '释义', '怎么读', '什么意思'], aliases: ['词典', '字典', '查单词', '查词', 'dictionary', 'thesaurus'], parts: [['单词', '词语', 'word'], ['意思', '含义', '释义', 'meaning', 'definition']] },
   { purpose: '计时', aliases: ['倒计时', '计时器', '秒表', 'stopwatch', 'timer', 'countdown'] },
   { purpose: '查询域名归属', aliases: ['域名查询', '查域名', '域名信息', 'whois'] },
