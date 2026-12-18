@@ -14,6 +14,7 @@ export interface RecallPage {
   purpose?: string;
   referrer?: string;
   note?: string;
+  otherTitles?: string[];
 }
 
 export interface Library {
