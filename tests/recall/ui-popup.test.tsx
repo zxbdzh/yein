@@ -1,0 +1,212 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as client from '../../src/recall/client';
+import type { PopupState, RecallPage } from '../../src/recall/types';
+import App from '../../v2/entrypoints/popup/App';
+
+vi.mock('../../src/recall/client', () => ({
+  watchPopup: vi.fn(),
+  search: vi.fn(),
+  expandLocal: vi.fn(),
+  openPage: vi.fn(),
+  openShortcuts: vi.fn(),
+  openSettings: vi.fn(),
+  setHistory: vi.fn(),
+  expandModel: vi.fn(),
+  getSettings: vi.fn(),
+  saveSummary: vi.fn(),
+  clearSummaries: vi.fn(),
+  saveModel: vi.fn()
+}));
+
+const now = Date.now();
+
+const pages: RecallPage[] = [
+  {
+    url: 'https://remove.bg/',
+    title: 'Remove Background from Image',
+    bookmarked: true,
+    history: false,
+    tabId: 11,
+    windowId: 1,
+    lastSeen: now,
+    purpose: '在线抠图'
+  },
+  {
+    url: 'https://github.com/danielgatis/rembg',
+    title: 'danielgatis/rembg',
+    bookmarked: false,
+    history: true,
+    lastSeen: now - 86400000,
+    description: '离线批量去背景'
+  }
+];
+
+function popupState(overrides: Partial<PopupState> = {}): PopupState {
+  return { pages, historyEnabled: false, shortcut: 'Ctrl+Shift+K', modelConfigured: false, ...overrides };
+}
+
+describe('2.0 搜索弹窗', () => {
+  let emit: ((state: PopupState) => void) | undefined;
+
+  beforeEach(() => {
+    emit = undefined;
+    vi.mocked(client.watchPopup).mockImplementation((next) => {
+      emit = next;
+      next(popupState());
+      return () => {};
+    });
+    vi.mocked(client.search).mockImplementation((_state, query, _range, extra) => {
+      if (!query) return pages.filter((page) => page.tabId !== undefined);
+      return extra.length ? pages : pages.slice(0, 1);
+    });
+    vi.mocked(client.expandLocal).mockReturnValue([]);
+    vi.mocked(client.openPage).mockResolvedValue(undefined);
+    vi.mocked(client.openShortcuts).mockResolvedValue(undefined);
+    vi.mocked(client.setHistory).mockResolvedValue(true);
+    vi.mocked(client.expandModel).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('首屏只列最近标签，回车打开选中网页，Ctrl+回车强制新开', () => {
+    render(<App />);
+    expect(screen.getByText('最近切换过的标签')).toBeVisible();
+    expect(screen.getByText('已打开')).toBeVisible();
+
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', []);
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenLastCalledWith(pages[0], false);
+
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(client.openPage).toHaveBeenLastCalledWith(pages[0], true);
+  });
+
+  it('输入法组字时的回车不打开网页', () => {
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    const composing = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    Object.defineProperty(composing, 'isComposing', { value: true });
+    fireEvent(input, composing);
+    expect(client.openPage).not.toHaveBeenCalled();
+  });
+
+  it('方向键展开和收起当前行', () => {
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(screen.getByText('来源')).toBeVisible();
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    expect(screen.queryByText('来源')).not.toBeInTheDocument();
+  });
+
+  it('Esc 清空输入、恢复最近标签并重置时间范围', () => {
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+    fireEvent.change(screen.getByLabelText('时间范围'), { target: { value: 'today' } });
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'today', []);
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.getByText('最近切换过的标签')).toBeVisible();
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '', 'all', []);
+  });
+
+  it('本机换词可以撤销', () => {
+    vi.mocked(client.expandLocal).mockReturnValue(['去背景']);
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '换个说法搜' }));
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', ['去背景']);
+
+    fireEvent.click(screen.getByRole('button', { name: '撤销换词' }));
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', []);
+  });
+
+  it('模型补搜先说明再发送，忙碌时仍可回车，改词后丢弃迟到的结果', async () => {
+    vi.mocked(client.watchPopup).mockImplementation((next) => {
+      next(popupState({ modelConfigured: true }));
+      return () => {};
+    });
+    let resolveTerms: (terms: string[]) => void = () => {};
+    vi.mocked(client.expandModel).mockReturnValue(
+      new Promise<string[]>((resolve) => {
+        resolveTerms = resolve;
+      })
+    );
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '用模型补搜' }));
+    expect(client.expandModel).not.toHaveBeenCalled();
+    expect(screen.getByText(/原文发给已配置的模型/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(client.expandModel).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '取消' })).toBeVisible();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: '别的词' } });
+    await act(async () => {
+      resolveTerms(['去背景']);
+    });
+    expect(screen.queryByText(/已在本机加搜/)).not.toBeInTheDocument();
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '别的词', 'all', []);
+  });
+
+  it('拒绝历史授权后仍可继续搜索和打开', async () => {
+    vi.mocked(client.setHistory).mockResolvedValue(false);
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '也搜浏览历史' }));
+    await screen.findByText('未获得历史授权，仍可搜书签和标签页');
+    expect(client.setHistory).toHaveBeenCalledWith(true);
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenCalled();
+  });
+
+  it('大列表先绘制一小批，键盘仍能走到全部；结果重排后选中行不变', () => {
+    const many: RecallPage[] = Array.from({ length: 120 }, (_, index) => ({
+      url: `https://example.com/${index}`,
+      title: `页面 ${index}`,
+      bookmarked: true,
+      history: false,
+      tabId: index + 1,
+      lastSeen: now - index * 1000
+    }));
+    vi.mocked(client.search).mockImplementation(() => many);
+    render(<App />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    for (let step = 0; step < 45; step += 1) fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(40);
+
+    const chosen = many[45]!;
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenLastCalledWith(chosen, false);
+
+    // 历史分批加入后结果重排，选中行仍锁定同一网址，不会换成别页。
+    const reordered = [many[7]!, ...many.filter((page) => page.url !== many[7]!.url)];
+    vi.mocked(client.search).mockImplementation(() => reordered);
+    act(() => {
+      emit?.(popupState({ historyEnabled: true }));
+    });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenLastCalledWith(chosen, false);
+  });
+});

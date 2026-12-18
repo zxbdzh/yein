@@ -1,0 +1,543 @@
+/* 浅色：雾蓝底 + 宝蓝。深色：石墨 + 青柠。字体、布局、尺寸两套共用，只有配色和少量记号不同 */
+:root[data-theme='light'] {
+  --bg: #f7f9fd;
+  --fg: #101a2e;
+  --fg2: #3f4e69;
+  --fg3: #5f6e89;
+  --line: #d9e1ee;
+  --accent: #1d4ed8;
+  --accent-ink: #1e40af;
+  --on-accent: #ffffff;
+  --sel: #e2eafb;
+  --rule: #b9c9ec;
+  --hit-bg: #d6e2ff;
+  --hit-fg: #1e3a8a;
+  --kbd: #c3d0ea;
+  --mark-bg: #1d4ed8;
+  --mark-fg: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121414;
+  --fg: #edf0ee;
+  --fg2: #b6bcb9;
+  --fg3: #8d9491;
+  --line: #272b2a;
+  --accent: #c8f24f;
+  --accent-ink: #c8f24f;
+  --on-accent: #10140a;
+  --sel: #1b1f1e;
+  --rule: #3a4436;
+  --hit-bg: #c8f24f;
+  --hit-fg: #10140a;
+  --kbd: #4a5a22;
+  --mark-bg: #c8f24f;
+  --mark-fg: #10140a;
+}
+
+:root {
+  --sans: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  width: 620px;
+  max-width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--kbd);
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--fg2);
+  white-space: nowrap;
+}
+
+kbd .ic {
+  width: 12px;
+  height: 12px;
+}
+
+mark {
+  background: var(--hit-bg);
+  color: var(--hit-fg);
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chip {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent-ink);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}
+
+.chip:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* 弹窗本体：搜索框和底栏固定，结果区单独滚动 */
+.popup {
+  width: 620px;
+  max-width: 100%;
+  max-height: 570px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* 头部：输入框无外框，焦点只靠一条底边和放大镜变色 */
+.hd {
+  flex: none;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.field:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+.field > .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--fg3);
+}
+
+.field:focus-within > .ic {
+  color: var(--accent);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 17px;
+}
+
+.field input::placeholder {
+  color: var(--fg3);
+}
+
+.range {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg3);
+  font-size: 12.5px;
+}
+
+.range .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.range select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 16px 6px 0;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--fg2);
+  font-size: 12.5px;
+}
+
+.range .chev {
+  position: absolute;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.sub {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-height: 34px;
+  padding: 4px 18px;
+  font-size: 12px;
+  color: var(--fg3);
+}
+
+.sub b {
+  font-weight: 600;
+  color: var(--fg2);
+}
+
+.ops {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+}
+
+.syn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 单列紧凑列表：主行点击即打开，右侧圆钮只管展开 */
+.body {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 8px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fg3) transparent;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  position: relative;
+  border-radius: 10px;
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.row.is-active {
+  background: var(--sel);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.fav {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.fav.is-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--line);
+  color: var(--fg2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ttl {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row.is-active .ttl {
+  color: var(--accent-ink);
+}
+
+.meta {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--fg3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dom {
+  color: var(--fg2);
+}
+
+.sep {
+  margin: 0 6px;
+  color: var(--fg3);
+  font-style: normal;
+}
+
+.side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--fg3);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+
+.open .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.exp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg3);
+  cursor: pointer;
+}
+
+.exp .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.exp:hover,
+.row.is-active .exp {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.row.is-active .exp {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.row.is-open .exp .ic {
+  transform: rotate(180deg);
+}
+
+.more {
+  padding: 0 12px 12px 44px;
+}
+
+.more dl {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+
+.more dt {
+  font-size: 11.5px;
+  line-height: 20px;
+  color: var(--fg3);
+}
+
+.more dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+
+.more .brief {
+  color: var(--fg);
+}
+
+.empty {
+  padding: 40px 18px 44px;
+  text-align: center;
+}
+
+.e1 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.e2 {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--fg3);
+}
+
+.note {
+  flex: none;
+  margin: 0;
+  padding: 6px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--fg2);
+}
+
+/* 底栏：放不下时换行，不向 620px 之外溢出 */
+.ft {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 38px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--fg3);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wm {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--fg2);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--mark-bg);
+  color: var(--mark-fg);
+}
+
+.mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 浅色：宝蓝书签标记。深色：青柠方标、键帽描边、选中行标题保持白色 */
+:root[data-theme='light'] .mark {
+  width: 16px;
+  height: 19px;
+  border-radius: 3px 3px 0 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
+
+:root[data-theme='light'] .row.is-active .time {
+  color: var(--accent-ink);
+}
+
+:root[data-theme='dark'] .mark {
+  border-radius: 2px;
+}
+
+:root[data-theme='dark'] .row.is-active .ttl {
+  color: var(--fg);
+}
+
+:root[data-theme='dark'] kbd {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+:root[data-theme='dark'] .more dl {
+  border-left: 2px solid var(--accent);
+}
