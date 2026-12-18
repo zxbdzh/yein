@@ -180,6 +180,28 @@ describe('recall search', () => {
     expect(search(state, '帮我翻译一句话到日语', 'all')).toEqual([]);
   });
 
+  it.each([
+    ['练习打字测速', 'Typing test', 'Broadband speed test'],
+    ['中文打字速度测试', '中文 typing test', '中文网速测试'],
+    ['查 CSS 的浏览器支持', 'Browser support tables for CSS3', 'HTML5 browser support'],
+    ['HTML 浏览器兼容性', 'HTML5 browser compatibility', 'CSS3 browser support'],
+    ['把 PDF 转成 DOCX', 'PDF to Word', 'Word to PDF'],
+    ['DOCX转成PDF', 'Word to PDF', 'PDF to DOCX'],
+    ['查房贷还款计算器', 'Mortgage calculator', 'Calculator'],
+    ['烘焙用料从杯换算成克', 'Ingredient Weight Chart', 'Unit Converter'],
+    ['酸种酵头的做法', 'Sourdough Starter', 'Bread recipe']
+  ])('keeps the subject when resolving overlapping names in %s', (query, title, other) => {
+    const hit = page(title, { url: 'https://reference.test/' });
+    expect(search(library([page(other), hit]), query, 'all')).toEqual([hit]);
+  });
+
+  it('retains an explicit language and keeps network speed independent of typing speed', () => {
+    const state = library([page('Network speed test'), page('Typing test'), page('JavaScript browser support')]);
+    expect(titles(search(state, '测速', 'all'))).toEqual(['Network speed test']);
+    expect(search(state, 'CSS 浏览器支持', 'all', ['browser support'])).toEqual([]);
+    expect(search(state, '中文打字测速', 'all')).toEqual([]);
+  });
+
   it('does not drop city, site or offline requirements from conversational queries', () => {
     const state = library([page('Shanghai air quality'), page('Compress photos online'), page('OCR online')]);
     expect(search(state, '北京的空气质量', 'all', ['air quality'])).toEqual([]);

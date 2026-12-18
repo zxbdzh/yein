@@ -146,7 +146,7 @@ function prepareQuery(text: string) {
     .replace(/截图(?=.*(?:识别|提取|取字|字(?:提|复制|取|抠)出来|转成?文字|抠图|压缩|压小|裁剪))/gu, '图片')
     .replace(/空气(?:怎么样|好不好|如何)/gu, '空气质量')
     .replace(/怎么样/gu, '如何')
-    .replace(/(pdf|word|markdown|html)\s*(?:(?:怎么|如何)\s*)?(?:转换?[成为]?|变成)\s*(?=pdf|word|markdown|html)/gu, '$1 to ');
+    .replace(/(pdf|word|docx|markdown|html)\s*(?:(?:怎么|如何)\s*)?(?:转换?[成为]?|变成)\s*(?=pdf|word|docx|markdown|html)/gu, '$1 to ');
   // 查词时把原单词保留到补搜结束，单独命中「词典」或相似拼写都不够。
   const lookup = request.match(/^(?:查查|查询|查|单词)?\s*([a-z][a-z'-]+)\s*的?(?:用法|词义|释义|含义|意思|是什么意思|什么意思|怎么读|发音|例句)[?？]?$/u);
   if (lookup) {
