@@ -83,7 +83,7 @@ export async function expandModel(query: string, signal?: AbortSignal): Promise<
   const settings = await readModel();
   const origin = modelOrigin(settings);
   if (!await chrome.permissions.contains({ origins: [origin] })) {
-    throw new Error('请在设置中重新保存模型，授权访问该网站。');
+    throw new DOMException('未授权访问模型网站', 'NotAllowedError');
   }
   signal?.throwIfAborted();
   return requestTerms(settings, query, signal);

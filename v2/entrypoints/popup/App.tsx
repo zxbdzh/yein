@@ -287,9 +287,12 @@ export default function App() {
       if (run !== modelRun.current) return;
       if (terms.length) setModelTerms(terms);
       setNotice(terms.length ? `已在本机加搜 ${terms.join('、')}` : '模型没有给出新说法，原有结果不变');
-    } catch {
-      // 失败或撤销都保留原有结果。
-      if (run === modelRun.current) setNotice('模型补搜失败，原有结果保留');
+    } catch (error) {
+      if (run !== modelRun.current) return;
+      // Chromium 撤销全部网站访问时也可能一并收回模型站点，不能在后台自动申请。
+      setNotice(error instanceof DOMException && error.name === 'NotAllowedError'
+        ? '未发送搜索词，请到设置重新保存模型并授权'
+        : '模型补搜失败，原有结果保留');
     } finally {
       if (run === modelRun.current) setModelBusy(false);
     }

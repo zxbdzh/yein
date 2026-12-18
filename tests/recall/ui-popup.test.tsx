@@ -144,6 +144,20 @@ describe('2.0 搜索弹窗', () => {
     expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', []);
   });
 
+  it('模型站点授权被浏览器收回时，说明恢复办法且保留原有结果', async () => {
+    vi.mocked(client.watchPopup).mockImplementation(next => {
+      next(popupState({ modelConfigured: true }));
+      return () => {};
+    });
+    vi.mocked(client.expandModel).mockRejectedValueOnce(new DOMException('授权已失效', 'NotAllowedError'));
+    render(<App />);
+    fireEvent.change(screen.getByRole('textbox', { name: '搜索' }), { target: { value: '抠图' } });
+    fireEvent.click(screen.getByRole('button', { name: '用模型补搜' }));
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(await screen.findByText(/请到设置重新保存模型/)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+
   it('模型补搜先说明再发送，忙碌时仍可回车，改词后丢弃迟到的结果', async () => {
     vi.mocked(client.watchPopup).mockImplementation((next) => {
       next(popupState({ modelConfigured: true }));
