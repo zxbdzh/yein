@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: 6px;
   max-width: 100%;
-  padding: 8px 18px;
+  padding: 10px 14px;
   background: var(--se-bg);
   color: var(--se-fg);
   font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
@@ -50,9 +50,11 @@
   flex-wrap: nowrap;
 }
 
-.se button,
-.se input {
+.se :where(button, input) {
   font: inherit;
+}
+
+.se input {
   color: inherit;
 }
 
@@ -139,7 +141,7 @@
 }
 
 .se-input {
-  flex: 1 1 120px;
+  flex: 1 1 94px;
   min-width: 0;
   height: 28px;
   padding: 0 8px;
@@ -180,6 +182,29 @@
   margin-left: 6px;
 }
 
+.se-compose {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.se-compose .se-btn {
+  flex: none;
+}
+
+.se-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.se-path {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .se-tag {
   margin-left: 6px;
   padding: 0 4px;
@@ -194,7 +219,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 132px;
+  max-height: 168px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -207,6 +232,6 @@
 }
 
 .se-q {
-  color: var(--se-fg3);
+  color: var(--se-fg2);
   font-size: 12px;
 }

@@ -36,6 +36,8 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const ai = current.ai;
   const canAsk = ai?.status === 'ready' && !!ai.session;
   const fromAI = !!ai?.reply;
+  const originalParent = useRef(saved.parentId);
+  const moved = current.parentId !== originalParent.current;
   const suggested = current.suggested?.id === current.parentId || (canAsk && !fromAI && !failure)
     ? undefined : current.suggested;
 
@@ -52,6 +54,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         : { ...next, suggested: undefined });
       return true;
     } catch (cause) {
+      if ('moveTo' in change) setCurrent(prev => ({ ...prev, suggested: undefined }));
       setError(cause instanceof Error ? cause.message : '保存失败，请重试');
       return false;
     } finally {
@@ -65,6 +68,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     if (!session || asking) return;
     setAsking(true);
     setFailure(undefined);
+    setError('');
     try {
       const next = await onEdit({ ask: text, session });
       // 推荐和手写用途可以同时返回，互不覆盖。
@@ -135,11 +139,11 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   return (
     <div className="se" onKeyDown={onKeyDown}>
       <div className="se-head">
-        <span className="se-state">{current.created ? '已收藏' : '已在'}</span>
+        <span className="se-state">{moved ? '已移到' : current.created ? '已收藏' : '已在'}</span>
         <span className="se-folder" title={current.folder}>
           {current.folder}
         </span>
-        {showsTarget(current) && (
+        {!moved && showsTarget(current) && (
           <span className="se-title" title={current.title}>
             {current.title}
           </span>
@@ -191,12 +195,13 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         {suggested && (
           <button
             type="button"
-            className="se-btn"
+            className="se-btn se-move"
+            aria-label={`移到 ${suggested.path}`}
             title={suggested.path}
             disabled={busy || asking}
             onClick={move}
           >
-            移到 {suggested.path}
+            移到 <span className="se-path">{suggested.path}</span>
             <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
           </button>
         )}
@@ -238,14 +243,14 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
           )}
           {failure && (
             <p className="se-error" role="alert">
-              暂时没拿到 AI 建议。{failure.reason}
+              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。' : failure.reason}
               <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
                 重试
               </button>
             </p>
           )}
-          <div className="se-row">
-            <button type="button" className="se-btn" onClick={() => setChatting(open => !open)}>
+          <div className="se-row se-compose">
+            <button type="button" className="se-btn" aria-expanded={chatting} onClick={() => setChatting(open => !open)}>
               {chatting ? '收起对话' : '聊一聊'}
             </button>
             {chatting && (

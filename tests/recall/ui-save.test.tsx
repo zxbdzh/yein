@@ -215,7 +215,6 @@ describe('收藏编辑器', () => {
     renderEditor({ ai: ready }, onEdit);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('暂时没拿到 AI 建议');
     expect(alert).toHaveTextContent('模型超时');
     expect(onEdit).toHaveBeenCalledTimes(1);
 
