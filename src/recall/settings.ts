@@ -1,11 +1,11 @@
 import { modelOrigin, requestTerms } from './model';
 import { getSummarySettings, saveSummarySettings } from './summaries';
+import { pageAccess, releasePageAccess } from './page-access';
 import { privateValues } from './private-store';
 import type { ModelSettings, SummarySettings } from './types';
 
 const modelKey = 'model';
 const historyAccess = { permissions: ['history'] };
-const pageAccess = { origins: ['http://*/*', 'https://*/*'] };
 
 async function readModel(): Promise<ModelSettings> {
   const stored = await privateValues.get(modelKey);
@@ -23,12 +23,6 @@ export async function getSettings() {
     chrome.permissions.contains(historyAccess), getSummarySettings(), readModel()
   ]);
   return { historyEnabled, summary, model };
-}
-
-async function releasePageAccess() {
-  if (await chrome.permissions.contains(pageAccess)) {
-    await chrome.permissions.remove(pageAccess);
-  }
 }
 
 export async function setHistory(enabled: boolean): Promise<boolean> {

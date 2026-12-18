@@ -1,4 +1,5 @@
 import { privateValues as store } from './private-store';
+import { pageAccess, releasePageAccess } from './page-access';
 import { captureAfterForegroundDwell, isSummaryUrlAllowed } from './capture';
 import { isLocalVisit } from './history';
 import { isSummaryExpired, isSummaryRecord, normalizeExcludedDomain, SUMMARY_RETENTION_MS, type SummaryRecord } from './retention';
@@ -8,7 +9,7 @@ const settingsKey = 'summary-settings';
 const prefix = 'page:';
 const expiryAlarm = 'siftmark-summary-expiry';
 const records = () => store.where(':id').startsWith(prefix);
-const requiredHosts = ['http://*/*', 'https://*/*'];
+const requiredHosts = pageAccess.origins;
 
 type StoredSettings = SummarySettings & { revision: number };
 async function readSettings(): Promise<StoredSettings> {
@@ -168,7 +169,11 @@ export function installSummaryWorker() {
     const origins = grant.origins ?? [];
     if (grant.permissions?.includes('history') || origins.some(origin =>
       requiredHosts.includes(origin) || origin === '<all_urls>' || origin === '*://*/*')) {
-      void readSettings().then(settings => changeSettings({ ...settings, enabled: false }));
+      void readSettings().then(async settings => {
+        await changeSettings({ ...settings, enabled: false });
+        // 从浏览器撤销历史权限时不会经过设置页，后台也要收回简述的访问权限。
+        if (grant.permissions?.includes('history')) await releasePageAccess();
+      });
     } else if (origins.length) {
       // 站点级撤权不一定会撤销整个通配权限，须同时作废该站点正在计时的采集。
       void changeSettings(undefined, { origins });

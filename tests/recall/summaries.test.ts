@@ -43,9 +43,21 @@ function setup() {
     remove: (allHistory: boolean, urls?: string[]) => onVisitRemoved.addListener.mock.calls[0]![0]({ allHistory, urls }),
     activate: () => onActivated.addListener.mock.calls[0]![0]({ tabId: 2 }),
     revoke: (site = 'https://*/*') => onRemoved.addListener.mock.calls[0]![0]({ origins: [site] }),
+    revokeHistory: () => onRemoved.addListener.mock.calls[0]![0]({ permissions: ['history'] }),
     expire: () => onAlarm.addListener.mock.calls[0]![0]({ name: 'siftmark-summary-expiry' })
   };
 }
+
+it('releases broad site access when history is revoked outside the extension', async () => {
+  const api = setup();
+  const remove = vi.spyOn(chrome.permissions, 'remove');
+  await saveSummarySettings(enabled);
+  await store.put(row(url), 'page:' + url);
+  api.revokeHistory();
+  await vi.waitFor(() => expect(remove).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] }));
+  expect(await store.get('page:' + url)).toBeUndefined();
+  expect(await getSummarySettings()).toEqual({ ...enabled, enabled: false });
+});
 
 it('removes revoked sites even when Chrome still reports broad site access', async () => {
   const api = setup();
