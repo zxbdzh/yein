@@ -7,10 +7,14 @@ const corrections = new Map([['扣图', '抠图'], ['remove backgroud', 'remove 
 
 const tutorialTerms = ['教程', '指南', '入门', '教学', '怎么', '如何', 'tutorial', 'guide', 'how to', 'how-to'];
 const toolTerms = ['在线工具', '工具', '软件', '应用', '网站', 'tool', 'tools', 'app'];
+const noSignup = ['免注册', '无需注册', '不用注册', '不需要注册', 'no registration', 'no signup', 'no sign-up', 'without signing up', 'without registration'];
 const qualifiers = [
   ['批量', 'batch', 'bulk'],
   ['离线', '本地', 'offline', 'local'],
-  ['在线', '线上', 'online', 'web-based', 'in your browser']
+  ['在线', '线上', 'online', 'web-based', 'in your browser'],
+  ['保留格式', '保留排版', '保留原格式', '保留原排版', 'keep formatting', 'keep the formatting', 'preserve formatting', 'without losing formatting', 'preserve layout'],
+  noSignup,
+  ['英文', '英语', 'english']
 ];
 
 function normalize(value: string): string {
@@ -109,14 +113,23 @@ const fillers = [
   '帮我', '上次', '我想要', '我想', '我要', '想要', '想', '有没有', '能不能', '可以', '需要', '用来', '那个', '这个',
   '找一下', '找一个', '找个', '查一下', '查查', '看看', '一下', '一点', '一些', '出来', '一个', '两个', '多个', '几个',
   '把', '给', '能', '的', '了', '吗', '在', '里', '来', '那种', '一款', '一张', '这张', '张', '那', '个',
+  '一段', '几段', '给我', '我', '是', '多少', '帮忙', '请', '请问', '之前', '现在', '一下子', '吧', '呢',
+  'please', 'help', 'me', 'my', 'a', 'an', 'the', 'this', 'that', 'some', 'these', 'in', 'of', 'for', 'and', 'can', 'you', 'i', 'want', 'to',
   '生成', '制作', '创建', '做一个', '做', '绘制', '画', '查询', '查', '找', '看', '算', '测', '用'
 ];
 
 function prepareQuery(text: string) {
   const requiredQualifiers = qualifiers.filter((aliases) => aliases.some((alias) => contains(text, alias)));
   const tutorial = tutorialTerms.some((term) => contains(text, term));
-  const request = text.replace(/^(?:帮我|请帮我|我想|上次)?(?:找一下|找找|找一个|找个|搜一下|搜搜|打开一下|打开那个|查一下)\s*/u, '');
+  // 转换请求中的录屏、截图是原材料，不要求工具还支持捕获屏幕。
+  const request = text.replace(/^(?:帮我|请帮我|我想|上次)?(?:找一下|找找|找一个|找个|搜一下|搜搜|打开一下|打开那个|查一下)\s*/u, '')
+    .replace(/录屏(?=\s*(?:转换?|变|做)成?)/gu, '视频')
+    .replace(/截图(?=.*(?:识别|提取|取字|转成?文字|抠图|压缩|压小|裁剪))/gu, '图片')
+    .replace(/(pdf|word|markdown|html)\s*(?:转换?[成为]?|变成)\s*(?=pdf|word|markdown|html)/gu, '$1 to ');
   let remainder = removeTerms(request, [...requiredQualifiers.flat(), ...tutorialTerms, ...toolTerms]);
+  if (requiredQualifiers.includes(noSignup)) {
+    remainder = remainder.replace(/\breceive (?:an )?email\b|接?收邮件/gu, '临时邮箱');
+  }
   const matchedTopics: Topic[] = [];
   for (const { topic, alias } of topicAliases) {
     if (!contains(remainder, alias)) continue;
@@ -131,7 +144,10 @@ function prepareQuery(text: string) {
   if (matchedTopics.length) {
     const optional = [...fillers, ...matchedTopics.flatMap(topic => topic.context ?? [])];
     // 只丢弃完全由语气词和上下文组成的片段，避免把「阿里」截成「阿」。
-    remainder = remainder.replace(/\S+/gu, word => removeTerms(word, optional).trim() ? word : ' ');
+    remainder = remainder.replace(/[^\s,，、。!?！？]+/gu, word => {
+      const phrase = word.replace(/(?:\d+|[一两二三四五六七八九十百]+)(?:分钟|秒钟?|小时|张|段|份|个)/gu, ' ');
+      return removeTerms(phrase, optional).trim() ? word : ' ';
+    });
   }
   const words = remainder.split(/[\s,，、。!?！？]+/u).filter(Boolean);
   if (!matchedTopics.length && !words.length) words.push(text);

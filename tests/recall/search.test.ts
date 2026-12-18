@@ -60,6 +60,65 @@ describe('recall search', () => {
     expect(search(library([tool, page('Photo gallery'), page('Unknown Brand')]), query, 'all')).toEqual([tool]);
   });
 
+  it.each([
+    ['把网址做成二维码让别人扫一下', 'QR Code Maker'],
+    ['欧元换日元的汇率', 'Foreign Exchange Rates'],
+    ['count the words in my paragraph', 'Word Counter'],
+    ['把一段录屏变成动图', 'Video to GIF Converter'],
+    ['测试每分钟能打几个字', 'Typing test'],
+    ['比较两份文档都改了哪里', 'Text Diff'],
+    ['check if my email was leaked', 'Data breach checker'],
+    ['画方程的曲线看看交点', 'Graphing Calculator'],
+    ['元素周期表里碳的原子量', 'Periodic Table'],
+    ['choose a random winner from the list', 'Random Name Picker'],
+    ['please format my json', 'JSON Formatter'],
+    ['专注计时25分钟', 'Pomodoro Timer'],
+    ['给我生成个复杂密码', 'Password Generator'],
+    ['时间戳换成北京时间', 'Epoch Converter'],
+    ['帮我算房贷月供', 'Mortgage Calculator'],
+    ['让电脑把一段文字念出来', 'Text to Speech'],
+    ['一英里是多少公里', 'Unit Converter']
+  ])('separates the job from incidental wording in %s', (query, title) => {
+    const hit = page(title, { url: 'https://unfamiliar.test/' });
+    expect(search(library([page('Untitled'), hit]), query, 'all')).toEqual([hit]);
+  });
+
+  it('keeps conversion direction, qualifying details, file types and unusual names', () => {
+    const state = library([page('Word to PDF'), page('PDF to Word'), page('JSON Formatter'), page('Unit Converter'),
+      page('Password Manager'), page('Screen Recorder'), page('Speech to Text'), page('Text to Speech')]);
+    expect(titles(search(state, 'convert a PDF to Word', 'all'))).toEqual(['PDF to Word']);
+    expect(titles(search(state, '把文字转成语音', 'all'))).toEqual(['Text to Speech']);
+    for (const query of ['生成随机密码', '离线朗读文字', 'format my yaml', '英寸照片', '上海 JSON 格式化', '免费文字转语音', '录屏转动图']) {
+      expect(search(state, query, 'all')).toEqual([]);
+    }
+  });
+
+  it('requires positive evidence for formatting and signup conditions even after expansion', () => {
+    const layout = page('PDF to Word', { description: '保留原格式' });
+    const noSignup = page('Disposable Email', { description: 'No registration required' });
+    const state = library([layout, page('PDF to Word'), page('Word to PDF', { note: '保留格式' }),
+      noSignup, page('Email'), page('Temporary Mail'), page('PDF converter')]);
+    expect(search(state, 'PDF 转 Word 保留排版', 'all', ['pdf to word'])).toEqual([layout]);
+    expect(search(state, 'convert PDF to Word without losing formatting', 'all')).toEqual([layout]);
+    expect(search(state, '不用注册的临时邮箱', 'all', ['temporary mail'])).toEqual([noSignup]);
+    expect(search(state, 'receive email without signing up', 'all')).toEqual([noSignup]);
+  });
+
+  it.each([
+    ['帮我把截图里的文字提取出来', 'Image to Text'],
+    ['把语音转成文字', 'Speech to Text'],
+    ['查一下我的公网 IP 地址', 'What Is My IP'],
+    ['世界各地现在几点', 'World Clock'],
+    ['把长网址缩短', 'URL Shortener'],
+    ['查英文单词的意思', 'English Dictionary'],
+    ['把一段 Markdown 转为 HTML', 'Markdown to HTML'],
+    ['手机和电脑之间传文件', 'File Transfer'],
+    ['找一个可以写 Markdown 的编辑器', 'Markdown Editor']
+  ])('recognizes %s in an unfamiliar title without broadening to unrelated pages', (query, title) => {
+    const hit = page(title, { url: 'https://unfamiliar.test/' });
+    expect(search(library([page('Screen capture'), page('IPad'), page('HTML to Markdown'), page('Email'), hit]), query, 'all')).toEqual([hit]);
+  });
+
   it('keeps constraints and distinctive words when reformulating a spoken request', () => {
     const state = library([
       page('Online Photo Editor'), page('Offline Photo Editor'), page('Online Photo Editor Guide'),
