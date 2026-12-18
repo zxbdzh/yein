@@ -146,6 +146,28 @@ it('敏感表单不发请求，简介中出现的完整链接和手写用途都�
   expect(ask.mock.calls[0]?.[1].description).toBe('异地远控');
 });
 
+it('等待时关闭收藏推荐，迟到的回复不能生成可移动的建议', async () => {
+  const { ai } = await beginChat(saved, tab);
+  const session = ai!.session!;
+  ask.mockImplementationOnce(async () => {
+    await saveModel({ ...model, classify: false });
+    return { index: 1, reply: '建议放在远程控制' };
+  });
+  await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow();
+  await expect(respondToChat(ref, { session, moveTo: '5' })).rejects.toThrow();
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('收回模型权限后，旧窗口的 AI 建议不再接受移动', async () => {
+  const { ai } = await beginChat(saved, tab);
+  const session = ai!.session!;
+  ask.mockResolvedValueOnce({ index: 1, reply: '这是远程控制工具' });
+  const result = await respondToChat(ref, { session, ask: '' });
+  expect(result.suggested?.id).toBe('5');
+  contains.mockResolvedValue(false);
+  await expect(respondToChat(ref, { session, moveTo: '5' })).rejects.toThrow();
+  expect(move).not.toHaveBeenCalled();
+});
 it('同标签发起下一次收藏后，旧的模型回复作废，不能覆盖新一轮推荐', async () => {
   const { ai } = await beginChat(saved, tab);
   let resolve!: (value: { index: number; reply: string }) => void;

@@ -95,6 +95,14 @@ async function candidates(text: string) {
   return ranked.sort((a, b) => b.score - a.score).slice(0, 64).map(item => item.folder);
 }
 
+// 等待回复和点击移动之间用户可能撤权，旧窗口不能继续沿用原授权。
+async function authorizedModel(chat: Chat) {
+  const settings = await readModel();
+  if (!settings.classify || settings.endpoint !== chat.endpoint || settings.model !== chat.model
+    || !await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) throw new Error(needsPermission);
+  if (!await allowed(chat.ref.url)) throw new Error(unavailable);
+  return settings;
+}
 type ChatChange = Exclude<SaveChange, { purpose: string }>;
 export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promise<SavedBookmark> {
   const { session } = change;
@@ -113,6 +121,7 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
   try {
     const chat = await load();
     if ('moveTo' in change) {
+      await authorizedModel(chat);
       if (!chat.suggested || change.moveTo !== chat.suggested.id) throw new Error('请重新选择推荐目录');
       const moved = await editSaved(ref, { moveTo: change.moveTo }, chat.suggested);
       await chrome.storage.session.remove(key);
@@ -126,16 +135,14 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
     const page = await pageFields(tab, ref.url, tabId);
     const folders = await candidates([question, ...chat.turns.map(turn => turn.question), page.title, page.description].join(' '));
     if (!folders.length) throw new Error('尚无可推荐的自建目录，书签已保留');
-    const settings = await readModel();
-    if (!settings.classify || settings.endpoint !== chat.endpoint || settings.model !== chat.model
-      || !await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) throw new Error(needsPermission);
+    const settings = await authorizedModel(chat);
     await load();
     const advice = await requestFolder(settings, {
       ...page, domain: new URL(ref.url).hostname, folders: folders.map(item => item.path), turns: chat.turns, question
     });
     // 等模型期间可能已切页、关闭提示或改了书签，迟到的答复不得覆盖新会话。
     const latest = await readSaved(ref);
-    await load();
+    await authorizedModel(await load());
     const choice = advice.index === null ? undefined : folders[advice.index];
     chat.suggested = choice?.id === saved.parentId ? undefined : choice;
     chat.turns = [...chat.turns.slice(-5), { question, answer: advice.reply, folder: choice?.path ?? null }];

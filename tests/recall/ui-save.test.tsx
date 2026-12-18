@@ -137,6 +137,7 @@ describe('收藏编辑器', () => {
     renderEditor({ ai: { status: 'blocked', reply: '模型未配置' }, suggested: { id: '9', path: '工具/图片' } }, onEdit);
 
     expect(screen.getByText('模型未配置')).toBeVisible();
+    expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('本机');
     expect(onEdit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
 
@@ -192,6 +193,20 @@ describe('收藏编辑器', () => {
     expect(screen.queryByRole('button', { name: /^移到/ })).not.toBeInTheDocument();
   });
 
+  it('纠正用途时请求失败，保留用户的问题并撤下先前的 AI 推荐', async () => {
+    const onEdit = vi.fn()
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '先放工具' }, suggested: { id: '9', path: '工具/图片' } })
+      .mockRejectedValueOnce(new Error('模型超时'));
+    renderEditor({ ai: ready }, onEdit);
+    await screen.findByText('先放工具');
+    fireEvent.click(screen.getByRole('button', { name: '聊一聊' }));
+    const input = screen.getByRole('textbox', { name: '问 AI' });
+    fireEvent.change(input, { target: { value: '我想按串流分' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: /^移到/ })).not.toBeInTheDocument();
+    expect(screen.getByText('我想按串流分')).toBeVisible();
+  });
   it('对话输入里组字中的回车不发送，普通回车才发送', async () => {
     const onEdit = vi.fn().mockResolvedValue({ ...base, ai: { ...ready, reply: '好的' } });
     renderEditor({ ai: ready }, onEdit);

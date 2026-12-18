@@ -25,8 +25,10 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const [draft, setDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState(false);
+  const [pendingQuestion, setPendingQuestion] = useState<string>();
+  const asking = pendingQuestion !== undefined;
   const [failure, setFailure] = useState<{ question: string; reason: string }>();
+  const unanswered = pendingQuestion || failure?.question;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState('');
   const [chatting, setChatting] = useState(false);
@@ -35,7 +37,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const editing = draft !== undefined;
   const ai = current.ai;
   const canAsk = ai?.status === 'ready' && !!ai.session;
-  const fromAI = !!ai?.reply;
+  const fromAI = canAsk && !!ai.reply;
   const originalParent = useRef(saved.parentId);
   const moved = current.parentId !== originalParent.current;
   const suggested = current.suggested?.id === current.parentId || (canAsk && !fromAI && !failure)
@@ -50,7 +52,8 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
       const next = await onEdit(change);
       // 保存用途只回普通书签，AI 会话和它给的推荐要留着继续用。
       setCurrent(prev => 'purpose' in change
-        ? { ...next, created: prev.created, ai: prev.ai, suggested: prev.ai?.reply ? prev.suggested : next.suggested }
+        ? { ...next, created: prev.created, ai: prev.ai,
+            suggested: prev.ai?.status === 'ready' && prev.ai.reply ? prev.suggested : next.suggested }
         : { ...next, suggested: undefined });
       return true;
     } catch (cause) {
@@ -66,7 +69,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     const session = current.ai?.session;
     // 上一次提问还没回来时不再发新的。
     if (!session || asking) return;
-    setAsking(true);
+    setPendingQuestion(text);
     setFailure(undefined);
     setError('');
     try {
@@ -75,9 +78,10 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
       setCurrent(prev => ({ ...prev, ai: next.ai, suggested: next.suggested }));
       setTurns(list => [...list, { question: text, reply: next.ai?.reply ?? '' }]);
     } catch (cause) {
+      if (text) setCurrent(prev => prev.ai?.reply ? { ...prev, suggested: undefined } : prev);
       setFailure({ question: text, reason: cause instanceof Error ? cause.message : '请稍后再试' });
     } finally {
-      setAsking(false);
+      setPendingQuestion(undefined);
     }
   }, [current.ai?.session, asking, onEdit]);
 
@@ -90,7 +94,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
 
   useEffect(() => {
     if (history.current) history.current.scrollTop = history.current.scrollHeight;
-  }, [turns, chatting]);
+  }, [turns, chatting, unanswered]);
 
   // 只有保存成功才收起输入框，失败或中途移动文件夹都留着草稿。
   async function commit(value: string) {
@@ -231,7 +235,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
               {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中…'}
             </p>
           )}
-          {turns.length > 0 && (
+          {(turns.length > 0 || (chatting && unanswered)) && (
             <ul className="se-chat" ref={history} aria-live="polite">
               {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
                 <li key={index}>
@@ -239,6 +243,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
                   <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
                 </li>
               ))}
+              {chatting && unanswered && <li><p className="se-q">{unanswered}</p></li>}
             </ul>
           )}
           {failure && (
