@@ -141,6 +141,8 @@ export default function App() {
       model: next.model.trim(),
       apiKey: next.apiKey.trim()
     };
+    // 关掉时省略属性，后台按未开启处理。
+    if (next.classify) trimmed.classify = true;
     try {
       await saveModel(trimmed);
       if (!mounted.current) return;
@@ -153,7 +155,7 @@ export default function App() {
 
   return (
     <main className="page">
-      <h1>Siftmark 2.0 设置</h1>
+      <h1>Siftmark 设置</h1>
       <p className="lead">默认搜索书签和已打开的标签页。收藏和目录仍由浏览器管理。</p>
 
       <section>
@@ -222,6 +224,17 @@ export default function App() {
             onChange={(event) => setModel({ ...model, apiKey: event.target.value })}
           />
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={model.classify === true}
+            onChange={(event) => setModel({ ...model, classify: event.target.checked })}
+          />
+          收藏时让 AI 推荐目录
+        </label>
+        <p className="hint">
+          开启后会发送网页标题、域名和候选目录；标题不清时还会读取当前页面的 meta 简介。你主动发的追问和近期对话也会发送。只有你点选推荐，书签才会移动。
+        </p>
         <div className="actions">
           <button type="button" className="primary" onClick={() => void saveModelSettings(model)}>
             保存配置

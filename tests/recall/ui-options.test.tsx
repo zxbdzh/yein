@@ -220,4 +220,41 @@ describe('2.0 设置页', () => {
     });
     expect(vi.mocked(client.getSettings).mock.calls.length).toBe(calls);
   });
+
+  it('勾选收藏 AI 推荐才随配置提交，关掉时省略属性', async () => {
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    const classify = screen.getByRole('checkbox', { name: '收藏时让 AI 推荐目录' });
+    expect(classify).not.toBeChecked();
+
+    fireEvent.click(classify);
+    fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
+    await waitFor(() =>
+      expect(client.saveModel).toHaveBeenCalledWith({ endpoint: '', model: '', apiKey: '', classify: true })
+    );
+
+    fireEvent.click(classify);
+    fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
+    await waitFor(() =>
+      expect(client.saveModel).toHaveBeenLastCalledWith({ endpoint: '', model: '', apiKey: '' })
+    );
+  });
+
+  it('已开启的收藏推荐在设置页显示为勾选', async () => {
+    vi.mocked(client.getSettings).mockResolvedValue({
+      ...settings(),
+      model: { endpoint: '', model: '', apiKey: '', classify: true }
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('checkbox', { name: '收藏时让 AI 推荐目录' })).toBeChecked();
+  });
+
+  it('标题不再带过时的 2.0', async () => {
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('2.0');
+  });
 });
