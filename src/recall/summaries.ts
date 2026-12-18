@@ -9,28 +9,27 @@ const settingsKey = 'summary-settings';
 const prefix = 'page:';
 const expiryAlarm = 'siftmark-summary-expiry';
 const records = () => store.where(':id').startsWith(prefix);
-const requiredHosts = pageAccess.origins;
 
 type StoredSettings = SummarySettings & { revision: number };
-async function readSettings(): Promise<StoredSettings> {
+export async function readSummarySettings(): Promise<StoredSettings> {
   const settings = await store.get(settingsKey) as StoredSettings | undefined;
   return settings ?? { enabled: false, excludedDomains: [], revision: 0 };
 }
 
 async function canTrack(): Promise<boolean> {
   return Boolean(chrome.history?.onVisitRemoved && chrome.history?.getVisits) &&
-    chrome.permissions.contains({ permissions: ['history'], origins: requiredHosts }).catch(() => false);
+    chrome.permissions.contains({ permissions: ['history'], origins: pageAccess.origins }).catch(() => false);
 }
 
 export async function getSummarySettings(): Promise<SummarySettings> {
-  const { enabled, excludedDomains } = await readSettings();
+  const { enabled, excludedDomains } = await readSummarySettings();
   return { enabled: enabled && await canTrack(), excludedDomains };
 }
 
 // 关闭、清空和删除历史都让已经开始计时的采集失效。跨页面和后台用同一事务裁决写入。
 async function changeSettings(next?: SummarySettings, removed?: { urls?: string[]; origins?: string[] }) {
   await store.db.transaction('rw', store, async () => {
-    const old = await readSettings();
+    const old = await readSummarySettings();
     if (!next && !old.enabled && !await records().count()) return;
     await store.put({ ...(next ?? old), revision: old.revision + 1 }, settingsKey);
     if (removed?.origins) {
@@ -88,14 +87,14 @@ async function verifyRecords(settings: SummarySettings) {
 
 // Dexie 的 liveQuery 是只读事务，弹窗只过滤失效数据，由后台统一删除。
 export async function getSummaries(): Promise<Record<string, string>> {
-  const settings = await readSettings();
+  const settings = await readSummarySettings();
   if (!settings.enabled || !await canTrack()) return {};
   const { result } = await verifyRecords(settings);
-  return await canTrack() && (await readSettings()).revision === settings.revision ? result : {};
+  return await canTrack() && (await readSummarySettings()).revision === settings.revision ? result : {};
 }
 
 async function prune() {
-  const settings = await readSettings();
+  const settings = await readSummarySettings();
   if (!settings.enabled) return;
   if (!await canTrack()) {
     await changeSettings({ ...settings, enabled: false });
@@ -120,7 +119,7 @@ async function prune() {
 }
 
 async function capture(tabId: number) {
-  const settings = await readSettings();
+  const settings = await readSummarySettings();
   if (!settings.enabled || !await canTrack()) return;
   const tab = await chrome.tabs.get(tabId);
   const url = tab.url;
@@ -145,19 +144,20 @@ async function capture(tabId: number) {
     await chrome.alarms.create(expiryAlarm, { when: record.capturedAt + SUMMARY_RETENTION_MS });
   }
   await store.db.transaction('rw', store, async () => {
-    const latest = await readSettings();
+    const latest = await readSummarySettings();
     if (latest.enabled && latest.revision === settings.revision) await store.put(record, prefix + url);
   });
 }
 
-export function installSummaryWorker() {
+export function installSummaryWorker(ready: Promise<void> = Promise.resolve()) {
+  const pruneAfterStartup = () => ready.then(prune);
   function start(tabId: number) {
     // 关闭标签、跳转、受限页面和拒绝注入都直接放弃本次采集。
     void capture(tabId).catch(() => undefined);
   }
   function onRemoved(event: chrome.history.RemovedResult) {
     if (event.allHistory) void clearSummaries();
-    else void changeSettings(undefined, { urls: event.urls ?? [] }).then(prune);
+    else void changeSettings(undefined, { urls: event.urls ?? [] }).then(pruneAfterStartup);
   }
   function bindHistory() {
     const event = chrome.history?.onVisitRemoved;
@@ -168,8 +168,8 @@ export function installSummaryWorker() {
   chrome.permissions.onRemoved.addListener(grant => {
     const origins = grant.origins ?? [];
     if (grant.permissions?.includes('history') || origins.some(origin =>
-      requiredHosts.includes(origin) || origin === '<all_urls>' || origin === '*://*/*')) {
-      void readSettings().then(async settings => {
+      pageAccess.origins.includes(origin) || origin === '<all_urls>' || origin === '*://*/*')) {
+      void readSummarySettings().then(async settings => {
         await changeSettings({ ...settings, enabled: false });
         // 从浏览器撤销历史权限时不会经过设置页，后台也要收回简述的访问权限。
         if (grant.permissions?.includes('history')) await releasePageAccess();
@@ -180,7 +180,7 @@ export function installSummaryWorker() {
     }
   });
   chrome.alarms.onAlarm.addListener(alarm => {
-    if (alarm.name === expiryAlarm) void prune();
+    if (alarm.name === expiryAlarm) void pruneAfterStartup();
   });
   chrome.tabs.onActivated.addListener(info => start(info.tabId));
   chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
@@ -192,5 +192,5 @@ export function installSummaryWorker() {
       if (tab?.id !== undefined) start(tab.id);
     }).catch(() => undefined);
   });
-  void prune();
+  void pruneAfterStartup();
 }
