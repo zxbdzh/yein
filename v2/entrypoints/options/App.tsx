@@ -53,6 +53,7 @@ export default function App() {
   const mounted = useRef(true);
   const modelInput = useRef<HTMLInputElement>(null);
   const pickerToggle = useRef<HTMLButtonElement>(null);
+  const probeTicket = useRef(0);
   // 自己操作起止和每次同步都推进序号，在途的过期同步结果直接丢弃；操作进行中同步不落地。
   const busy = useRef(0);
   const version = useRef(0);
@@ -211,6 +212,7 @@ export default function App() {
       if (!mounted.current) return;
       setModel(trimmed);
       setSavedModel(trimmed);
+      setProbe(undefined);
       setConfirmDelete(false);
       setNotice('model', trimmed.endpoint || trimmed.model || trimmed.apiKey ? '已保存模型配置' : '已删除模型配置');
       // 保存后立刻清掉测试连接留下的模型网站授权。
@@ -223,11 +225,21 @@ export default function App() {
   }
 
   function testConnection() {
+    const ticket = ++probeTicket.current;
     setProbe({ testing: true });
     // 必须在点击事件里同步调用：后台要在这一个手势里申请网站授权。
     void probeModel(trimmedModel(model)).then((result) => {
-      if (mounted.current) setProbe({ testing: false, result });
+      // 草稿在测试期间被改过，就不再显示这次结果。
+      if (mounted.current && ticket === probeTicket.current) setProbe({ testing: false, result });
     });
+  }
+
+  // 改了模型配置，之前的测试结果和保存提示都不再对应当前输入。
+  function editModel(next: ModelSettings) {
+    probeTicket.current += 1;
+    setModel(next);
+    setProbe(undefined);
+    showNotice(current => (current?.area === 'model' ? undefined : current));
   }
 
   const configured = Boolean(savedModel.endpoint && savedModel.model);
@@ -355,7 +367,7 @@ export default function App() {
                   id="endpoint"
                   type="text"
                   value={model.endpoint}
-                  onChange={(event) => setModel({ ...model, endpoint: event.target.value })}
+                  onChange={(event) => editModel({ ...model, endpoint: event.target.value })}
                 />
               </div>
             </div>
@@ -367,7 +379,7 @@ export default function App() {
                   ref={modelInput}
                   type="text"
                   value={model.model}
-                  onChange={(event) => setModel({ ...model, model: event.target.value })}
+                  onChange={(event) => editModel({ ...model, model: event.target.value })}
                 />
                 <button type="button" ref={pickerToggle} onClick={() => setPickerOpen(!pickerOpen)}>识别模型</button>
               </div>
@@ -377,7 +389,7 @@ export default function App() {
                 endpoint={model.endpoint}
                 savedEndpoint={savedModel.endpoint}
                 onPick={(name) => {
-                  setModel({ ...model, model: name });
+                  editModel({ ...model, model: name });
                   setPickerOpen(false);
                   modelInput.current?.focus();
                 }}
@@ -394,7 +406,7 @@ export default function App() {
                   id="api-key"
                   type="password"
                   value={model.apiKey}
-                  onChange={(event) => setModel({ ...model, apiKey: event.target.value })}
+                  onChange={(event) => editModel({ ...model, apiKey: event.target.value })}
                 />
               </div>
             </div>

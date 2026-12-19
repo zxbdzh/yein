@@ -361,6 +361,24 @@ describe('2.0 设置页', () => {
     expect(await screen.findByText('密钥无效或没有权限')).toHaveClass('bad');
   });
 
+  it('改了模型配置后，旧的测试结果不再显示，迟到的结果也不补上', async () => {
+    let release!: (result: { ok: boolean; message: string; ms: number }) => void;
+    vi.mocked(client.probeModel).mockReturnValue(new Promise(resolve => {
+      release = resolve;
+    }));
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: 'draft-model' } });
+    expect(screen.getByRole('button', { name: '测试连接' })).toBeEnabled();
+
+    await act(async () => {
+      release({ ok: false, message: '密钥无效或没有权限', ms: 120 });
+    });
+    expect(screen.queryByText('密钥无效或没有权限')).toBeNull();
+  });
+
   it('模型名为空时只提示先填模型名称，不发测试请求', async () => {
     vi.mocked(client.probeModel).mockResolvedValue({ ok: false, message: '请先填写或识别模型名称', ms: 0 });
     render(<App />);
