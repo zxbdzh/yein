@@ -271,7 +271,8 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
       <div className="se-stage" ref={stage}>
         <div className="se-feedback">
           {!moved && canAsk && (turns.length > 0 || (chatting && unanswered)) && (
-            <div className={turns.length ? 'se-reply' : undefined} data-expanded={chatting}>
+            <div className={turns.length ? 'se-reply' : undefined} data-expanded={chatting}
+              tabIndex={turns.length && !chatting ? 0 : undefined}>
               {turns.length > 0 && (
                 <span className="se-mark">
                   <Signal /> {revised ? 'AI · 改荐' : 'AI'}

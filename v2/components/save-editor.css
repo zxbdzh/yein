@@ -86,6 +86,17 @@
   overflow: hidden;
 }
 
+/* 收起时鼠标停在说明上（或键盘聚焦）就展开全文：说明区向上长，下面的按钮不动。 */
+.se-reply[data-expanded=false]:is(:hover, :focus-visible) .se-a {
+  display: block;
+  overflow: visible;
+}
+
+.se-reply[data-expanded=false]:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
 .se *,
 .se *::before,
 .se *::after {
