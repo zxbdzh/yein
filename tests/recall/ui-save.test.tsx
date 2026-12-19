@@ -311,4 +311,46 @@ describe('收藏编辑器', () => {
     expect(screen.getByText('想收在哪？')).toBeVisible();
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
+  it('AI 推荐等待期间先显示本机推荐，AI 答复后换成 AI 推荐', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValue(new Promise<SavedBookmark>(resolve => {
+      release = resolve;
+    }));
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具/图片' } }, onEdit);
+
+    expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('本机');
+
+    await act(async () => {
+      release({ ...base, ai: { ...ready, reply: '建议放设计/灵感' }, suggested: { id: '10', path: '设计/灵感' } });
+    });
+
+    expect(await screen.findByText('建议放设计/灵感')).toBeVisible();
+    expect(screen.getByRole('button', { name: /移到 设计\/灵感/ })).toHaveTextContent('AI');
+    expect(screen.queryByRole('button', { name: /移到 工具\/图片/ })).not.toBeInTheDocument();
+  });
+
+  it('首次 AI 推荐超时时说明原因，本机推荐仍可点', async () => {
+    const onEdit = vi.fn()
+      .mockRejectedValueOnce(new Error('模型请求超时'))
+      .mockResolvedValueOnce({ ...base, parentId: '9', folder: '工具/图片' });
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具/图片' } }, onEdit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('模型响应超时');
+
+    fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+  });
+
+  it('重试成功后换回 AI 推荐', async () => {
+    const onEdit = vi.fn()
+      .mockRejectedValueOnce(new Error('模型超时'))
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '放工具/图片' }, suggested: { id: '9', path: '工具/图片' } });
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具/图片' } }, onEdit);
+    await screen.findByRole('alert');
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+
+    expect(await screen.findByText('放工具/图片')).toBeVisible();
+    expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('AI');
+  });
 });

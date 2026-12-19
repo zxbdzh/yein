@@ -11,7 +11,8 @@ import {
   setHistory
 } from '../../../src/recall/client';
 import type { ModelProbe, ModelSettings, SummarySettings } from '../../../src/recall/types';
-import ModelPicker from './ModelPicker';
+import { outputTokens } from '../../../src/recall/model';
+import ModelPicker, { tokenLabel } from './ModelPicker';
 
 type SectionId = 'history' | 'summary' | 'model' | 'shortcuts';
 
@@ -46,6 +47,8 @@ export default function App() {
   const [savedModel, setSavedModel] = useState<ModelSettings>(EMPTY_MODEL);
   const [shortcuts, setShortcuts] = useState({ popup: '', save: '' });
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'endpoint' | 'manual'>('endpoint');
+  const [matching, setMatching] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [probe, setProbe] = useState<{ testing: boolean; result?: ModelProbe }>();
   const [notice, showNotice] = useState<{ area: string; message: string }>();
@@ -53,6 +56,7 @@ export default function App() {
   const mounted = useRef(true);
   const modelInput = useRef<HTMLInputElement>(null);
   const pickerToggle = useRef<HTMLButtonElement>(null);
+  const manualToggle = useRef<HTMLButtonElement>(null);
   const probeTicket = useRef(0);
   // 自己操作起止和每次同步都推进序号，在途的过期同步结果直接丢弃；操作进行中同步不落地。
   const busy = useRef(0);
@@ -202,6 +206,7 @@ export default function App() {
     };
     // 关掉时省略属性，后台按未开启处理。
     if (next.classify) trimmed.classify = true;
+    if (next.catalog && trimmed.model) trimmed.catalog = next.catalog;
     return trimmed;
   }
 
@@ -237,7 +242,9 @@ export default function App() {
   // 改了模型配置，之前的测试结果和保存提示都不再对应当前输入。
   function editModel(next: ModelSettings) {
     probeTicket.current += 1;
-    setModel(next);
+    // 换了模型名，之前的 models.dev 匹配不再对应当前模型。
+    setModel(next.model === model.model ? next : { ...next, catalog: undefined });
+    setMatching(false);
     setProbe(undefined);
     showNotice(current => (current?.area === 'model' ? undefined : current));
   }
@@ -247,8 +254,9 @@ export default function App() {
   const dirty =
     model.endpoint.trim() !== savedModel.endpoint ||
     model.model.trim() !== savedModel.model ||
-    model.apiKey.trim() !== savedModel.apiKey ||
-    (model.classify === true) !== (savedModel.classify === true);
+    model.apiKey.trim() !== savedModel.apiKey
+    || (model.classify === true) !== (savedModel.classify === true)
+    || JSON.stringify(model.catalog ?? null) !== JSON.stringify(savedModel.catalog ?? null);
   const stateOn: Record<SectionId, boolean> = {
     history: historyEnabled,
     summary: summaryEnabled,
@@ -265,6 +273,24 @@ export default function App() {
     shortcuts.popup || shortcuts.save
       ? `唤起搜索 ${shortcuts.popup || '未设置'} · 收藏当前页 ${shortcuts.save || '未设置'}`
       : '未设置';
+
+  function openPicker(mode: 'endpoint' | 'manual') {
+    setPickerMode(mode);
+    setPickerOpen(true);
+  }
+
+  function matchLine(): string {
+    if (matching) return '正在匹配…';
+    const request = `本次请求最多 ${outputTokens(model)} token`;
+    const entry = model.catalog;
+    if (!entry) return `未匹配条目 · ${request}`;
+    const parts = [`${entry.name}（${entry.provider} / ${entry.id}）`];
+    if (entry.reasoning) parts.push('推理');
+    if (entry.context) parts.push(`${tokenLabel(entry.context)} 上下文`);
+    if (entry.inputCost !== undefined) parts.push(`输入 $${entry.inputCost}`);
+    if (entry.outputCost !== undefined) parts.push(`输出 $${entry.outputCost}`);
+    return `已匹配 ${parts.join(' · ')} · ${request}`;
+  }
 
   return (
     <main className="page">
@@ -381,21 +407,36 @@ export default function App() {
                   value={model.model}
                   onChange={(event) => editModel({ ...model, model: event.target.value })}
                 />
-                <button type="button" ref={pickerToggle} onClick={() => setPickerOpen(!pickerOpen)}>识别模型</button>
+                <button type="button" ref={pickerToggle} onClick={() => openPicker('endpoint')}>识别模型</button>
               </div>
             </div>
+            {model.model.trim() && (
+              <div className="row">
+                <span className="label">models.dev</span>
+                <div className="ctl">
+                  <span className="match">{matchLine()}</span>
+                  <button type="button" ref={manualToggle} onClick={() => openPicker('manual')}>手动匹配</button>
+                </div>
+              </div>
+            )}
             {pickerOpen && (
               <ModelPicker
-                endpoint={model.endpoint}
-                savedEndpoint={savedModel.endpoint}
-                onPick={(name) => {
+                draft={model}
+                manual={pickerMode === 'manual'}
+                onPick={(name, pending) => {
                   editModel({ ...model, model: name });
+                  setMatching(pending);
                   setPickerOpen(false);
                   modelInput.current?.focus();
                 }}
+                onMatch={(match, forModel) => {
+                  // 迟到的匹配只对原来选中的模型名生效。
+                  setModel(current => current.model === forModel ? { ...current, ...(match ? { catalog: match } : {}) } : current);
+                  setMatching(false);
+                }}
                 onClose={() => {
                   setPickerOpen(false);
-                  pickerToggle.current?.focus();
+                  (pickerMode === 'manual' ? manualToggle.current : pickerToggle.current)?.focus();
                 }}
               />
             )}
@@ -451,7 +492,7 @@ export default function App() {
             )}
             {status('model')}
             <p className="hint">
-              使用兼容 OpenAI 的地址，完整路径以 /chat/completions 结尾。仅主动确认补搜时发送当次搜索词。密钥仅存本机，未额外加密。
+              使用兼容 OpenAI 的地址，填到 /v1 即可（自动补全 /chat/completions）。请求输出上限按匹配到的条目设置，最多 1024 token；未匹配条目时为 768 token。仅主动确认补搜时发送当次搜索词。密钥仅存本机，未额外加密。
             </p>
           </section>
 

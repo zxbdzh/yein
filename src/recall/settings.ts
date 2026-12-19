@@ -2,17 +2,41 @@ import { modelOrigin, requestTerms } from './model';
 import { getSummarySettings, saveSummarySettings } from './summaries';
 import { pageAccess, releasePageAccess } from './page-access';
 import { privateValues } from './private-store';
-import type { ModelSettings, SummarySettings } from './types';
+import type { CatalogMatch, ModelSettings, SummarySettings } from './types';
 
 const modelKey = 'model';
 const historyAccess = { permissions: ['history'] };
+
+/** 只接受目录里的字符串和正数，其余字段一律丢弃，存坏的值不能让模型请求出错。 */
+function cleanCatalog(value: unknown): CatalogMatch | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { provider, id, name, reasoning, toolCall, output, context, inputCost, outputCost } = value as Record<string, unknown>;
+  if (typeof provider !== 'string' || !provider || provider.length > 100
+    || typeof id !== 'string' || !id || id.length > 200
+    || typeof name !== 'string' || !name || name.length > 200) return undefined;
+  const amount = (input: unknown, max: number, min = 1) =>
+    typeof input === 'number' && Number.isFinite(input) && input >= min && input <= max ? input : undefined;
+  const entry: CatalogMatch = { provider, id, name, reasoning: reasoning === true, toolCall: toolCall === true };
+  const limits = { output, context };
+  const costs = { inputCost, outputCost };
+  for (const [key, input] of Object.entries(limits)) {
+    const amountValue = amount(input, 1e9);
+    if (amountValue !== undefined) entry[key as 'output' | 'context'] = amountValue;
+  }
+  for (const [key, input] of Object.entries(costs)) {
+    const amountValue = amount(input, 1e6, 0);
+    if (amountValue !== undefined) entry[key as 'inputCost' | 'outputCost'] = amountValue;
+  }
+  return entry;
+}
 
 export async function readModel(): Promise<ModelSettings> {
   const stored = await privateValues.get(modelKey);
   if (stored && typeof stored === 'object' && 'endpoint' in stored && 'model' in stored && 'apiKey' in stored) {
     const { endpoint, model, apiKey } = stored;
     if (typeof endpoint === 'string' && typeof model === 'string' && typeof apiKey === 'string') {
-      return { endpoint, model, apiKey, ...('classify' in stored && stored.classify === true ? { classify: true } : {}) };
+      const catalog = model ? cleanCatalog('catalog' in stored ? stored.catalog : undefined) : undefined;
+      return { endpoint, model, apiKey, ...('classify' in stored && stored.classify === true ? { classify: true } : {}), ...(catalog ? { catalog } : {}) };
     }
   }
   return { endpoint: '', model: '', apiKey: '' };
@@ -53,6 +77,8 @@ export async function saveSummary(settings: SummarySettings): Promise<void> {
 export async function saveModel(input: ModelSettings): Promise<void> {
   const settings: ModelSettings = { endpoint: input.endpoint.trim(), model: input.model.trim(), apiKey: input.apiKey.trim() };
   if (input.classify === true) settings.classify = true;
+  const catalog = cleanCatalog(input.catalog);
+  if (catalog && settings.model) settings.catalog = catalog;
   const next = Object.values(settings).some(Boolean) ? modelOrigin(settings) : '';
   if (next && !await chrome.permissions.request({ origins: [next] })) {
     throw new Error('未获准访问模型所在的网站，原配置已保留。');

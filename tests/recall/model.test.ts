@@ -26,7 +26,7 @@ describe('recall modelOrigin', () => {
   it.each([
     'http://api.example.test/v1/chat/completions', 'http://192.168.1.1/v1/chat/completions',
     'http://localhost.evil.test/v1/chat/completions', 'https://user:password@api.test/chat/completions',
-    'https://@api.test/chat/completions', 'https://api.test/v1', '//api.test/chat/completions',
+    'https://@api.test/chat/completions', '//api.test/chat/completions',
     'https://api.test/chat/completions?key=secret', 'https://api.test/chat/completions#fragment',
     'https://api.test/chat/completions?', 'https://api.test/chat/completions#',
     'https://api.test/redirect%2fchat/completions', 'https://*.example.test/chat/completions',
@@ -148,12 +148,12 @@ describe('recall requestTerms', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
   });
 
-  it('times out after 15 seconds even if fetch ignores its signal', async () => {
+  it('times out after 30 seconds even if fetch ignores its signal', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(() => new Promise<Response>(() => undefined));
     vi.stubGlobal('fetch', fetchMock);
     const result = expect(requestTerms(settings, '抠图')).rejects.toMatchObject({ name: 'TimeoutError' });
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     await result;
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
@@ -165,7 +165,7 @@ describe('recall requestTerms', () => {
     const body = new ReadableStream<Uint8Array>({ cancel });
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { headers: { 'content-type': 'application/json' } })));
     const result = expect(requestTerms(settings, '抠图')).rejects.toMatchObject({ name: 'TimeoutError' });
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     await result;
     expect(cancel).toHaveBeenCalled();
   });

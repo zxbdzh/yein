@@ -40,8 +40,8 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const fromAI = canAsk && !!ai.reply;
   const originalParent = useRef(saved.parentId);
   const moved = current.parentId !== originalParent.current;
-  const suggested = current.suggested?.id === current.parentId || (canAsk && !fromAI && !failure)
-    ? undefined : current.suggested;
+  // AI 等待期间和失败后都先显示本机推荐并标成本机，AI 答复后换成 AI 的建议。
+  const suggested = current.suggested?.id === current.parentId ? undefined : current.suggested;
 
   async function run(change: SaveChange): Promise<boolean> {
     // 上一次提交还没回来时不再发新的，避免回车连按重复提交。
@@ -232,7 +232,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         <>
           {asking && (
             <p className="se-note" role="status">
-              {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中…'}
+              {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中，本机推荐可先用…'}
             </p>
           )}
           {(turns.length > 0 || (chatting && unanswered)) && (
@@ -248,7 +248,8 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
           )}
           {failure && (
             <p className="se-error" role="alert">
-              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。' : failure.reason}
+              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。'
+                : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
               <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
                 重试
               </button>

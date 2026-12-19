@@ -89,14 +89,21 @@ describe('client.probeModel', () => {
   });
 
   it.each([
-    '', 'invalid', 'https://api.test/v1', 'http://remote.test/chat/completions',
+    '', 'invalid', 'http://remote.test/chat/completions',
     'https://user:pass@api.test/chat/completions', 'https://api.test/chat/completions?key=secret'
   ])('explains invalid endpoint %s before requesting permission', async endpoint => {
     await expect(client.probeModel({ ...saved, endpoint })).resolves.toMatchObject({
-      ok: false, message: expect.stringContaining('/chat/completions')
+      ok: false, message: expect.stringContaining('HTTPS')
     });
     expect(permissions.request).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts a base address and sends the probe to the completed completion path', async () => {
+    fetchMock.mockResolvedValue(completion());
+    await expect(client.probeModel({ ...saved, endpoint: 'https://api.test/v1' })).resolves.toMatchObject({ ok: true, servedModel: 'served-model' });
+    expect(permissions.request).toHaveBeenCalledWith({ origins: ['https://api.test/*'] });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.test/v1/chat/completions');
   });
 
   it.each([{ model: 'bad name' }, { model: 'a'.repeat(201) }, { apiKey: 'key\nheader' }])('rejects invalid parameters %j', async patch => {
@@ -291,9 +298,11 @@ describe('client.matchProvider', () => {
     { id: 'missing', name: 'Missing', models: [] },
     { id: 'prefix', name: 'Prefix', api: 'https://api.test/v2', models: [] }
   ];
-  it('matches host and either path prefix, choosing the longest matching path', () => {
+  it('matches host and path, preferring an exact provider path over a longer one', () => {
     expect(client.matchProvider('https://API.test/v1/project/chat/completions', providers)?.id).toBe('deep');
-    expect(client.matchProvider('https://api.test/v1/chat/completions/', providers)?.id).toBe('deep');
+expect(client.matchProvider('https://api.test/v1/chat/completions/', providers)?.id).toBe('v1');
+    expect(client.matchProvider('https://api.test/v1', providers)?.id).toBe('v1');
+    expect(client.matchProvider('https://api.test', providers)?.id).toBe('root');
     expect(client.matchProvider('https://api.test/other/chat/completions', providers)?.id).toBe('root');
     expect(client.matchProvider('https://api.test:8443/v1/chat/completions', providers)).toBeUndefined();
   });
@@ -305,73 +314,88 @@ describe('client.matchProvider', () => {
     expect(client.matchProvider('https://api.test/v2api/chat/completions', prefixed)?.id).toBe('long');
     expect(client.matchProvider('https://api.test/v2/deeper/chat/completions', prefixed)?.id).toBe('short');
   });
-  it.each(['', ' ', 'no URL', 'https://other.test/v1/chat/completions', 'https://api.test.evil/v1/chat/completions', 'https://api.test/v1', 'https://api.test/chat/completions?key=x'])('does not match invalid or unrelated endpoint %s', endpoint => {
+  it.each(['', ' ', 'no URL', 'https://other.test/v1/chat/completions', 'https://api.test.evil/v1/chat/completions', 'https://api.test/chat/completions?key=x'])('does not match invalid or unrelated endpoint %s', endpoint => {
     expect(client.matchProvider(endpoint, providers)).toBeUndefined();
   });
 });
 
 describe('client.listEndpointModels', () => {
-  it('reads only saved settings, uses the /models root and returns sorted distinct valid IDs without requesting permission', async () => {
+  it('uses the draft address and key, asks for the origin first and returns sorted distinct valid IDs', async () => {
     fetchMock.mockResolvedValue(json({ data: [
       { id: 'z' }, { id: 'a' }, { id: 'z' }, { id: '' }, { id: 'bad name' }, { id: 'bad\u0000name' },
       { id: 'x'.repeat(201) }, { id: 'x'.repeat(200) }, { name: 'missing id' }, null
     ] }));
-    await expect(client.listEndpointModels()).resolves.toEqual(['a', 'x'.repeat(200), 'z']);
+    await expect(client.listEndpointModels(saved)).resolves.toEqual(['a', 'x'.repeat(200), 'z']);
+    expect(permissions.request).toHaveBeenCalledWith({ origins: ['https://api.example.test/*'] });
     expect(fetchMock).toHaveBeenCalledWith('https://api.example.test:8443/v1/models', expect.objectContaining({
       headers: { Authorization: 'Bearer test-key' }, credentials: 'omit', redirect: 'error'
     }));
-    expect(permissions.contains).toHaveBeenCalledWith({ origins: ['https://api.example.test/*'] });
-    expect(permissions.request).not.toHaveBeenCalled();
+    expect(privateValues.get).not.toHaveBeenCalled();
     expect(privateValues.put).not.toHaveBeenCalled();
   });
-  it('supports trailing completion slashes, empty keys and an empty list', async () => {
-    vi.mocked(privateValues.get).mockResolvedValue({ ...saved, endpoint: `${saved.endpoint}/`, apiKey: '' });
+
+  it('accepts a base address and a draft without a model name', async () => {
+    fetchMock.mockResolvedValue(json({ data: [{ id: 'm' }] }));
+    await expect(client.listEndpointModels({ endpoint: ' https://api.example.test/v1 ', model: '', apiKey: ' k ' })).resolves.toEqual(['m']);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.example.test/v1/models');
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({ Authorization: 'Bearer k' });
+  });
+
+  it('supports trailing completion slashes and empty keys', async () => {
     fetchMock.mockResolvedValue(json({ data: [] }));
-    await expect(client.listEndpointModels()).resolves.toEqual([]);
+    await expect(client.listEndpointModels({ ...saved, endpoint: `${saved.endpoint}/`, apiKey: '' })).resolves.toEqual([]);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.example.test:8443/v1/models');
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({});
   });
-  it.each([undefined, empty, { ...saved, endpoint: 'invalid' }, { ...saved, model: '' }, { ...saved, model: 'bad name' }])('rejects missing or invalid saved settings %j', async value => {
-    vi.mocked(privateValues.get).mockResolvedValue(value);
-    await expect(client.listEndpointModels()).rejects.toThrow(/配置|地址|模型名称/);
-    expect(fetchMock).not.toHaveBeenCalled();
+
+  it.each([
+    { endpoint: '', model: '', apiKey: '' }, { ...saved, endpoint: 'invalid' }, { ...saved, endpoint: 'http://api.example.test/v1' }, { ...saved, apiKey: 'bad key' }
+  ])('rejects an invalid draft before asking for permission %j', async value => {
+    await expect(client.listEndpointModels(value)).rejects.toThrow(/接口地址|密钥/);
     expect(permissions.request).not.toHaveBeenCalled();
-  });
-  it('rejects revoked permission without fetching or requesting access', async () => {
-    permissions.contains.mockResolvedValue(false);
-    await expect(client.listEndpointModels()).rejects.toThrow('未授权');
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(permissions.request).not.toHaveBeenCalled();
   });
+
+  it.each([false, new Error('no gesture')])('stops without fetching when the origin is not granted %j', async answer => {
+    if (answer instanceof Error) permissions.request.mockRejectedValue(answer); else permissions.request.mockResolvedValue(false);
+    await expect(client.listEndpointModels(saved)).rejects.toThrow('未获准');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([401, 403, 404, 405, 501])('explains rejected or unsupported list HTTP %i', async status => {
     fetchMock.mockResolvedValue(json({}, status));
-    await expect(client.listEndpointModels()).rejects.toThrow(status === 401 || status === 403 ? /密钥|权限/ : /不支持.*模型列表/);
+    await expect(client.listEndpointModels(saved)).rejects.toThrow(status === 401 || status === 403 ? /密钥|权限/ : /不支持.*模型列表/);
   });
+
   it.each([500, 402, 429])('explains list service failure HTTP %i', async status => {
     fetchMock.mockResolvedValue(json({}, status));
-    await expect(client.listEndpointModels()).rejects.toThrow(/服务出错|余额|限流/);
+    await expect(client.listEndpointModels(saved)).rejects.toThrow(/服务出错|余额|限流/);
   });
+
   it.each([{}, { models: ['a'] }, { data: {} }, { data: 'none' }])('rejects unsupported list payload %j', async payload => {
     fetchMock.mockResolvedValue(json(payload));
-    await expect(client.listEndpointModels()).rejects.toMatchObject({ message: expect.stringMatching(/不支持|格式|列表/) });
+    await expect(client.listEndpointModels(saved)).rejects.toMatchObject({ message: expect.stringMatching(/不支持|格式|列表/) });
   });
+
   it('filters a data array with no valid model IDs to an empty list', async () => {
     fetchMock.mockResolvedValue(json({ data: [null, { id: 'bad name' }, { name: 'missing id' }] }));
-    await expect(client.listEndpointModels()).resolves.toEqual([]);
+    await expect(client.listEndpointModels(saved)).resolves.toEqual([]);
   });
+
   it('explains network failures and redirects without leaking secrets', async () => {
     fetchMock.mockRejectedValue(new Error('test-key'));
-    await expect(client.listEndpointModels()).rejects.toThrow('连不上');
+    await expect(client.listEndpointModels(saved)).rejects.toThrow('连不上');
     const redirect = json({ data: [] });
     Object.defineProperty(redirect, 'redirected', { value: true });
     fetchMock.mockResolvedValueOnce(redirect);
-    await expect(client.listEndpointModels()).rejects.toThrow('重定向');
+    await expect(client.listEndpointModels(saved)).rejects.toThrow('重定向');
   });
+
   it('times out at exactly 10 seconds, including a stalled response body', async () => {
     vi.useFakeTimers();
     const cancel = vi.fn();
     fetchMock.mockResolvedValue(new Response(new ReadableStream<Uint8Array>({ cancel }), { headers: { 'content-type': 'application/json' } }));
-    const pending = expect(client.listEndpointModels()).rejects.toThrow('超时');
+    const pending = expect(client.listEndpointModels(saved)).rejects.toThrow('超时');
     await vi.advanceTimersByTimeAsync(9_999);
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -381,6 +405,68 @@ describe('client.listEndpointModels', () => {
   });
 });
 
+describe('client.matchCatalogModel', () => {
+  const providers: CatalogProvider[] = [
+    { id: 'openai', name: 'OpenAI', api: 'https://api.openai.com/v1', models: [
+      { id: 'gpt-4o', name: 'GPT-4o', reasoning: false, toolCall: true, context: 128000, inputCost: 2.5, outputCost: 10, output: 16384 },
+      { id: 'gpt-mini', name: 'GPT mini', reasoning: false, toolCall: true }
+    ] },
+    { id: 'deepseek', name: 'DeepSeek', api: 'https://api.deepseek.com/v1', models: [
+      { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash 1214', reasoning: true, toolCall: true, context: 128000, output: 393216 }
+    ] },
+    { id: 'openrouter', name: 'OpenRouter', api: 'https://openrouter.ai/api/v1', models: [
+      { id: 'openai/gpt-4o', name: 'GPT-4o', reasoning: false, toolCall: true },
+      { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', reasoning: true, toolCall: true }
+    ] }
+  ];
+
+  it('returns the exact catalog entry with its display fields and output limit', () => {
+    expect(client.matchCatalogModel('gpt-4o', providers, '')).toEqual({
+      provider: 'openai', id: 'gpt-4o', name: 'GPT-4o', reasoning: false, toolCall: true, output: 16384, context: 128000, inputCost: 2.5, outputCost: 10
+    });
+  });
+
+  it('matches a gateway model name to the official entry', () => {
+    expect(client.matchCatalogModel('auto/deepseek-v4.1-flash', providers, '')).toMatchObject({ provider: 'deepseek', id: 'deepseek-flash' });
+  });
+
+  it('prefers the entry of the provider the endpoint belongs to', () => {
+    expect(client.matchCatalogModel('deepseek-v4.1-flash', providers, 'https://openrouter.ai/api/v1')).toMatchObject({ provider: 'openrouter', id: 'deepseek/deepseek-v4.1-flash' });
+    expect(client.matchCatalogModel('openai/gpt-4o', providers, 'https://openrouter.ai/api/v1')).toMatchObject({ provider: 'openrouter', id: 'openai/gpt-4o' });
+  });
+
+  it.each(['', 'my-local-model', 'gpt-4'])('returns nothing for %s', model => {
+    expect(client.matchCatalogModel(model, providers, '')).toBeUndefined();
+  });
+});
+
+describe('client.saveModel catalog match', () => {
+  const catalog = { provider: 'deepseek', id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', reasoning: true, toolCall: true, context: 128000, output: 393216 };
+
+  it('keeps a valid match with the saved model and reads it back', async () => {
+    await client.saveModel({ ...saved, catalog });
+    expect(privateValues.put).toHaveBeenCalledWith({ ...saved, catalog }, 'model');
+    await expect(client.getSettings()).resolves.toMatchObject({ model: { ...saved, catalog } });
+  });
+
+  it('drops a match with missing identity fields', async () => {
+    await client.saveModel({ ...saved, catalog: { provider: 'deepseek' } as never });
+    expect(privateValues.put).toHaveBeenCalledWith(saved, 'model');
+  });
+
+  it('drops out-of-range numbers from the match', async () => {
+    await client.saveModel({ ...saved, catalog: { ...catalog, output: -1, inputCost: Number.NaN } });
+    expect(privateValues.put).toHaveBeenCalledWith({ ...saved, catalog: {
+      provider: catalog.provider, id: catalog.id, name: catalog.name, reasoning: true, toolCall: true, context: 128000
+    } }, 'model');
+  });
+
+  it('drops the match when the model name is cleared', async () => {
+    await client.saveModel({ endpoint: '', model: '', apiKey: '', catalog });
+    expect(privateValues.delete).toHaveBeenCalledWith('model');
+    expect(privateValues.put).not.toHaveBeenCalled();
+  });
+});
 describe('client.releaseUnusedModelOrigins and saveModel cleanup', () => {
   const origins = ['http://*/*', 'https://*/*', 'https://api.example.test/*', 'https://draft.test/*', 'http://localhost/*'];
   it('preserves both broad grants and the saved model origin, removing all other actual origins', async () => {

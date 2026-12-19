@@ -36,13 +36,30 @@ export interface SummarySettings {
   excludedDomains: string[];
 }
 
+/** 匹配到的 models.dev 条目，只留展示和请求输出上限需要的字段。 */
+export interface CatalogMatch {
+  provider: string;
+  id: string;
+  name: string;
+  reasoning: boolean;
+  toolCall: boolean;
+  /** 输出上限（token）。 */
+  output?: number;
+  context?: number;
+  /** 每百万 token 的美元价。 */
+  inputCost?: number;
+  outputCost?: number;
+}
+
 export interface ModelSettings {
-  /** 兼容 Chat Completions 的完整地址。 */
+  /** 兼容 Chat Completions 的地址；填到 /v1 会补全 /chat/completions。 */
   endpoint: string;
   model: string;
   apiKey: string;
   /** 旧的补搜授权不包含收藏推荐。 */
   classify?: boolean;
+  /** 手动或自动匹配到的 models.dev 条目；换模型名后作废。 */
+  catalog?: CatalogMatch;
 }
 
 

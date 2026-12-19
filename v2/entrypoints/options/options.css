@@ -407,3 +407,18 @@ button:disabled {
     margin-left: 0;
   }
 }
+
+/* models.dev 匹配结果：与字段行同列 */
+.row > .label {
+  flex: 0 0 140px;
+  color: var(--fg2);
+}
+
+.match {
+  overflow-wrap: anywhere;
+  color: var(--fg2);
+}
+
+.pk-actions {
+  margin-top: 8px;
+}

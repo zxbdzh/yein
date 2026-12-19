@@ -1,8 +1,8 @@
 import { liveQuery } from 'dexie';
-import type { CatalogProvider, KnownModel, ModelProbe, ModelSettings } from './types';
+import type { CatalogMatch, CatalogProvider, KnownModel, ModelProbe, ModelSettings } from './types';
 import { watchLibrary } from './library';
 import { SAVE_CURRENT_PAGE_COMMAND } from '../platform/chrome/commands';
-import { modelConfigured, readModel } from './settings';
+import { modelConfigured } from './settings';
 import { endpointFor, modelOrigin, responsePayload, responseText } from './model';
 import { getSummaries } from './summaries';
 import type { Library, PopupState } from './types';
@@ -147,7 +147,7 @@ async function checkModelResponse(response: Response, signal: AbortSignal): Prom
       try { body = await responseText(response, signal); } catch { /* 没有可用正文时按地址不存在处理。 */ }
       message = /model[_ -](?:not[_ -]found|not[_ -]exist)|model.{0,160}(?:not.{0,10}(?:exist|found)|unknown|unavailable)|(?:unknown|invalid|no such) model|模型.{0,40}(?:不存在|未找到|不可用)/iu.test(body)
         ? '模型名称不存在，请检查或重新识别模型名称'
-        : '接口地址不存在，请填写以 /chat/completions 结尾的完整地址';
+        : '接口地址不存在，请检查接口地址（填到 /v1 即可）';
       break;
     }
     default: message = response.status >= 500
@@ -167,7 +167,7 @@ export async function probeModel(input: ModelSettings): Promise<ModelProbe> {
   } catch (error) {
     return failure(error instanceof Error && error.message === '模型参数无效'
       ? '模型名称或密钥格式不正确，请检查空白字符和长度'
-      : '接口地址不合法，请填写以 /chat/completions 结尾的完整地址（HTTPS，或本机 HTTP）');
+      : '接口地址不合法，请填写 HTTPS 地址（本机可用 HTTP），填到 /v1 即可');
   }
   // 必须先在点击事件中申请授权，不能等待存储或其他异步操作。
   try {
@@ -253,29 +253,67 @@ export function matchProvider(endpoint: string, providers: CatalogProvider[]): C
   try { root = endpointFor({ endpoint, model: 'match', apiKey: '' }); } catch { return undefined; }
   const path = root.pathname.replace(/\/chat\/completions\/?$/u, '').replace(/\/$/u, '');
   let matched: CatalogProvider | undefined;
-  let longest = -1;
+  let best = 0;
+  let bestLength = -1;
   for (const provider of providers) {
     if (!provider.api) continue;
     let api: URL;
     try { api = new URL(provider.api); } catch { continue; }
     if (!['https:', 'http:'].includes(api.protocol) || api.host !== root.host) continue;
     const apiPath = api.pathname.replace(/\/$/u, '');
-    if ((path.startsWith(apiPath) || apiPath.startsWith(path)) && apiPath.length > longest) {
+    // 接口正好等于服务商根地址最可信，其次是接口落在服务商根地址之下；同一类里取更具体的路径。
+    const score = apiPath === path ? 2 : path.startsWith(apiPath ? apiPath + '/' : '/') ? 1 : 0;
+    if (score > 0 && (score > best || (score === best && apiPath.length > bestLength))) {
       matched = provider;
-      longest = apiPath.length;
+      best = score;
+      bestLength = apiPath.length;
     }
   }
   return matched;
 }
+/** 记下选定的 models.dev 条目，只留展示和输出上限需要的字段。 */
+export function catalogMatch(provider: CatalogProvider, model: KnownModel): CatalogMatch {
+  const { id, name, reasoning, toolCall, output, context, inputCost, outputCost } = model;
+  return {
+    provider: provider.id, id, name, reasoning, toolCall,
+    ...(output === undefined ? {} : { output }), ...(context === undefined ? {} : { context }),
+    ...(inputCost === undefined ? {} : { inputCost }), ...(outputCost === undefined ? {} : { outputCost })
+  };
+}
 
-export async function listEndpointModels(): Promise<string[]> {
-  const settings = await readModel();
-  if (!settings.endpoint || !settings.model) throw new Error('请先保存完整的模型配置，再读取模型列表');
-  let endpoint: URL;
-  try { endpoint = endpointFor(settings); } catch { throw new Error('已保存的模型配置无效，请检查地址、模型名称和密钥'); }
-  if (!await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) {
-    throw new Error('未授权访问模型网站，请重新保存配置以授权');
+const normalize = (text: string) => text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** 选了接口里的模型后，在目录里找对应条目：id 相同最可信，其次看名称或 id 是否互相包含。 */
+export function matchCatalogModel(model: string, providers: CatalogProvider[], endpoint: string): CatalogMatch | undefined {
+  const full = normalize(model);
+  const bare = normalize(model.split('/').at(-1) ?? '');
+  if (!bare) return undefined;
+  const preferred = matchProvider(endpoint, providers)?.id;
+  let best: { score: number; provider: CatalogProvider; model: KnownModel } | undefined;
+  for (const provider of providers) {
+    const official = normalize(provider.id);
+    for (const known of provider.models) {
+      const id = normalize(known.id);
+      const name = normalize(known.name);
+      let score = 0;
+      if (id === full || id === bare) score = 3;
+      else if (bare.length >= 6 && (id.includes(bare) || name.includes(bare) || (id.length >= 6 && bare.includes(id)))) score = 1;
+      if (!score) continue;
+      if (provider.id === preferred) score += 2;
+      if (id.startsWith(official)) score += 1;
+      if (!best || score > best.score) best = { score, provider, model: known };
+    }
   }
+  return best ? catalogMatch(best.provider, best.model) : undefined;
+}
+
+export async function listEndpointModels(input: ModelSettings): Promise<string[]> {
+  const settings = { endpoint: input.endpoint.trim(), apiKey: input.apiKey.trim(), model: input.model.trim() || '待选择' };
+  let endpoint: URL;
+  try { endpoint = endpointFor(settings); } catch { throw new Error('请先填写正确的接口地址和密钥'); }
+  // 必须先在点击事件中申请授权，不能等待存储或其他异步操作。
+  const granted = await chrome.permissions.request({ origins: [modelOrigin(settings)] }).catch(() => false);
+  if (!granted) throw new Error('未获准访问模型所在的网站，未读取模型列表');
   endpoint.pathname = endpoint.pathname.replace(/\/chat\/completions\/?$/u, '/models');
   return settingsRequest(endpoint.href, {
     headers: settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {}

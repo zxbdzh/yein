@@ -8,7 +8,7 @@ export interface FolderQuery {
 }
 
 export interface FolderAdvice {
-  /** 仅限本次候选列表的下标，无法推荐时为 null。 */
-  index: number | null;
+  /** 选中的目录完整路径（必在本次候选列表里），无法推荐时为 null。 */
+  folder: string | null;
   reply: string;
 }

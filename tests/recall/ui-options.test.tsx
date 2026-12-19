@@ -20,6 +20,8 @@ vi.mock('../../src/recall/client', () => ({
   loadCatalog: vi.fn(),
   matchProvider: vi.fn(),
   listEndpointModels: vi.fn(),
+  matchCatalogModel: vi.fn(),
+  catalogMatch: vi.fn(),
   releaseUnusedModelOrigins: vi.fn(),
   readShortcuts: vi.fn()
 }));
@@ -390,63 +392,104 @@ describe('2.0 设置页', () => {
     expect(client.probeModel).toHaveBeenCalledWith({ endpoint: '', model: '', apiKey: '' });
   });
 
-  it('识别面板按接口地址命中服务商，点模型即填入并收起', async () => {
+  it('先从接口读模型，选定后自动匹配 models.dev 条目并收起', async () => {
     vi.mocked(client.loadCatalog).mockResolvedValue(catalog());
-    render(<App />);
-    await screen.findByDisplayValue('example.com');
-
-    fireEvent.change(screen.getByLabelText('接口地址'), {
-      target: { value: 'https://api.openai.com/v1/chat/completions' }
+    vi.mocked(client.listEndpointModels).mockResolvedValue(['gpt-mini', 'gpt-x']);
+    vi.mocked(client.matchCatalogModel).mockReturnValue({
+      provider: 'openai', id: 'gpt-x', name: 'GPT X', reasoning: true, toolCall: true, context: 128000, output: 16384
     });
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    fireEvent.change(screen.getByLabelText('接口地址'), { target: { value: 'https://api.openai.com/v1' } });
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
+    fireEvent.click(await screen.findByRole('button', { name: '读取接口的模型' }));
 
-    expect(await screen.findByText('已按接口地址识别为 OpenAI')).toBeInTheDocument();
-    expect(screen.getByText('128K 上下文')).toBeInTheDocument();
-    expect(screen.getByText('输入 $3')).toBeInTheDocument();
-    expect(screen.getByText('输出 $15')).toBeInTheDocument();
-    expect(screen.queryByLabelText('搜索服务商')).not.toBeInTheDocument();
+    expect(client.listEndpointModels).toHaveBeenCalledWith({ endpoint: 'https://api.openai.com/v1', model: '', apiKey: '' });
+    fireEvent.click(await screen.findByRole('button', { name: /gpt-x/ }));
 
-    fireEvent.click(screen.getByRole('button', { name: /gpt-x/ }));
+await waitFor(() => expect(client.matchCatalogModel).toHaveBeenCalledWith('gpt-x', expect.any(Array), 'https://api.openai.com/v1'));
     expect(screen.getByLabelText('模型名称')).toHaveValue('gpt-x');
-    expect(screen.queryByText('已按接口地址识别为 OpenAI')).not.toBeInTheDocument();
+    expect(await screen.findByText(/已匹配 GPT X（openai \/ gpt-x）/)).toBeInTheDocument();
+    expect(screen.getByText(/本次请求最多 1024 token/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '读取接口的模型' })).not.toBeInTheDocument();
   });
 
-  it('识别面板可搜索服务商并返回列表', async () => {
+  it('目录还没读到时先填入模型名，读到后补上匹配；改过模型名后迟到的匹配不生效', async () => {
+    let resolveCatalog!: (providers: ReturnType<typeof catalog>) => void;
+    vi.mocked(client.loadCatalog).mockReturnValue(new Promise(resolve => { resolveCatalog = resolve; }));
+    vi.mocked(client.listEndpointModels).mockResolvedValue(['gpt-x']);
+    vi.mocked(client.matchCatalogModel).mockReturnValue({
+      provider: 'openai', id: 'gpt-x', name: 'GPT X', reasoning: false, toolCall: false
+    });
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    fireEvent.change(screen.getByLabelText('接口地址'), { target: { value: 'https://api.openai.com/v1' } });
+    fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
+    fireEvent.click(await screen.findByRole('button', { name: '读取接口的模型' }));
+    fireEvent.click(await screen.findByRole('button', { name: /gpt-x/ }));
+
+    expect(screen.getByLabelText('模型名称')).toHaveValue('gpt-x');
+    expect(screen.getByText('正在匹配…')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: 'gpt-mini' } });
+    await act(async () => { resolveCatalog(catalog()); });
+
+expect(client.matchCatalogModel).toHaveBeenCalledWith('gpt-x', expect.any(Array), 'https://api.openai.com/v1');
+    expect(screen.queryByText(/已匹配/)).not.toBeInTheDocument();
+    expect(screen.getByText(/未匹配条目 · 本次请求最多 768 token/)).toBeInTheDocument();
+  });
+
+  it('手动匹配可搜索并只换条目；模型名为空时连模型名一起采用', async () => {
+    vi.mocked(client.loadCatalog).mockResolvedValue(catalog());
+    vi.mocked(client.catalogMatch).mockImplementation((provider, model) => ({
+      provider: provider.id, id: model.id, name: model.name, reasoning: model.reasoning, toolCall: model.toolCall
+    }));
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: 'my-model' } });
+    fireEvent.click(screen.getByRole('button', { name: '手动匹配' }));
+    fireEvent.change(await screen.findByLabelText('搜索 models.dev'), { target: { value: 'claude' } });
+    fireEvent.click(screen.getByText('claude-1').closest('button')!);
+
+    expect(screen.getByLabelText('模型名称')).toHaveValue('my-model');
+    expect(screen.getByText(/已匹配 Claude 1（anthropic \/ claude-1）/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
+    fireEvent.click(screen.getByRole('button', { name: '手动匹配' }));
+    fireEvent.change(await screen.findByLabelText('搜索 models.dev'), { target: { value: 'gpt-x' } });
+    fireEvent.click(screen.getByText('gpt-x').closest('button')!);
+
+    expect(screen.getByLabelText('模型名称')).toHaveValue('gpt-x');
+    expect(screen.getByText(/已匹配 GPT X（openai \/ gpt-x）/)).toBeInTheDocument();
+  });
+
+  it('手动匹配默认列出按接口地址识别出的服务商', async () => {
+const providers = catalog();
+    vi.mocked(client.loadCatalog).mockResolvedValue(providers);
+vi.mocked(client.matchProvider).mockReturnValue(providers[0]!);
+    render(<App />);
+    await screen.findByDisplayValue('example.com');
+
+    fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
+    fireEvent.click(screen.getByRole('button', { name: '手动匹配' }));
+
+    expect(await screen.findByText('gpt-x')).toBeInTheDocument();
+    expect(screen.queryByText('claude-1')).not.toBeInTheDocument();
+  });
+
+  it('Esc 或收起关闭面板', async () => {
     vi.mocked(client.loadCatalog).mockResolvedValue(catalog());
     render(<App />);
     await screen.findByDisplayValue('example.com');
 
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
-    const search = await screen.findByLabelText('搜索服务商');
-    expect(screen.getByText('OpenAI')).toBeInTheDocument();
-    expect(screen.getByText('Anthropic')).toBeInTheDocument();
-
-    fireEvent.change(search, { target: { value: 'ANTH' } });
-    expect(screen.queryByText('OpenAI')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Anthropic/ }));
-
-    expect(await screen.findByText('claude-1')).toBeInTheDocument();
-    expect(screen.queryByLabelText('搜索服务商')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '返回服务商列表' }));
-    expect(await screen.findByLabelText('搜索服务商')).toBeInTheDocument();
-  });
-
-  it('模型超过 12 个时可筛选，Esc 或收起关闭面板', async () => {
-    vi.mocked(client.loadCatalog).mockResolvedValue(catalog());
-    render(<App />);
-    await screen.findByDisplayValue('example.com');
-
-    fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Anthropic/ }));
-
-    const filter = await screen.findByLabelText('筛选模型');
-    fireEvent.change(filter, { target: { value: 'claude-1' } });
-    expect(screen.getByText('claude-1')).toBeInTheDocument();
-    expect(screen.getByText('claude-13')).toBeInTheDocument();
-    expect(screen.queryByText('claude-2')).not.toBeInTheDocument();
-
+    fireEvent.click(await screen.findByRole('button', { name: '手动匹配' }));
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByLabelText('筛选模型')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('搜索 models.dev')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
     fireEvent.click(await screen.findByRole('button', { name: '收起' }));
@@ -454,46 +497,49 @@ describe('2.0 设置页', () => {
   });
 
   it('目录读取失败后可以重试', async () => {
+    const providers = catalog();
     vi.mocked(client.loadCatalog)
       .mockRejectedValueOnce(new Error('读取目录失败：网络不可用'))
-      .mockResolvedValue(catalog());
+.mockResolvedValue(providers);
+    vi.mocked(client.matchProvider).mockReturnValue(providers[0]!);
     render(<App />);
     await screen.findByDisplayValue('example.com');
 
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
     await screen.findByText('读取目录失败：网络不可用');
-    expect(screen.queryByText('OpenAI')).not.toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: '重试' }));
-    expect(await screen.findByText('OpenAI')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '手动匹配' }));
+
+    expect(await screen.findByText('gpt-x')).toBeInTheDocument();
     expect(client.loadCatalog).toHaveBeenCalledTimes(2);
   });
 
-  it('接口读取失败不影响目录', async () => {
+  it('接口读取失败不影响手动匹配', async () => {
     vi.mocked(client.getSettings).mockResolvedValue({
       ...settings(),
       model: { endpoint: 'https://api.example.com/v1/chat/completions', model: 'gpt-x', apiKey: 'secret' }
     });
     vi.mocked(client.loadCatalog).mockResolvedValue(catalog());
-    vi.mocked(client.listEndpointModels).mockRejectedValue(new Error('接口不支持列出模型'));
+    vi.mocked(client.listEndpointModels).mockRejectedValue(new Error('接口不支持读取模型列表'));
     render(<App />);
     await screen.findByDisplayValue('example.com');
 
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
     fireEvent.click(await screen.findByRole('button', { name: '读取接口的模型' }));
 
-    expect(await screen.findByText('接口不支持列出模型')).toBeInTheDocument();
-    expect(screen.getByText('OpenAI')).toBeInTheDocument();
+    expect(await screen.findByText('接口不支持读取模型列表')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: '手动匹配' }).at(-1)!);
+    expect(await screen.findByLabelText('搜索 models.dev')).toBeInTheDocument();
     expect(screen.getByText('已配置：gpt-x（api.example.com） · 收藏推荐未开启')).toBeInTheDocument();
   });
 
-  it('没有已保存配置时只提示先保存', async () => {
+  it('没有接口地址时只提示先填地址', async () => {
     render(<App />);
     await screen.findByDisplayValue('example.com');
 
     fireEvent.click(screen.getByRole('button', { name: '识别模型' }));
 
-    expect(await screen.findByText('保存配置后，可从这里读取接口实际提供的模型')).toBeInTheDocument();
+    expect(await screen.findByText('先填写接口地址，再读取接口实际提供的模型')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '读取接口的模型' })).not.toBeInTheDocument();
   });
 

@@ -103,6 +103,15 @@ async function authorizedModel(chat: Chat) {
   if (!await allowed(chat.ref.url)) throw new Error(unavailable);
   return settings;
 }
+const leaf = (path: string) => path.split(' / ').at(-1)!.toLowerCase();
+
+// 理由点名了别的候选目录、却没提选中的目录，说明按钮和理由对不上，不能给移动按钮。
+function agrees(reply: string, chosen: string, folders: string[]): boolean {
+  const text = reply.toLowerCase();
+  if (text.includes(leaf(chosen))) return true;
+  return !folders.some(folder => folder !== chosen && [...leaf(folder)].length >= 3 && text.includes(leaf(folder)));
+}
+
 type ChatChange = Exclude<SaveChange, { purpose: string }>;
 export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promise<SavedBookmark> {
   const { session } = change;
@@ -137,13 +146,17 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
     if (!folders.length) throw new Error('尚无可推荐的自建目录，书签已保留');
     const settings = await authorizedModel(chat);
     await load();
+    const paths = folders.map(item => item.path);
     const advice = await requestFolder(settings, {
-      ...page, domain: new URL(ref.url).hostname, folders: folders.map(item => item.path), turns: chat.turns, question
+      ...page, domain: new URL(ref.url).hostname, folders: paths, turns: chat.turns, question
     });
+    if (advice.folder && !agrees(advice.reply, advice.folder, paths)) {
+      throw new Error('AI 给的目录和理由对不上，已改用本机推荐');
+    }
     // 等模型期间可能已切页、关闭提示或改了书签，迟到的答复不得覆盖新会话。
     const latest = await readSaved(ref);
     await authorizedModel(await load());
-    const choice = advice.index === null ? undefined : folders[advice.index];
+    const choice = advice.folder === null ? undefined : folders.find(item => item.path === advice.folder);
     chat.suggested = choice?.id === saved.parentId ? undefined : choice;
     chat.turns = [...chat.turns.slice(-5), { question, answer: advice.reply, folder: choice?.path ?? null }];
     await chrome.storage.session.set({ [key]: chat });

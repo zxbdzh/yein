@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { requestFolder } from '../../src/recall/model';
+import { endpointFor, outputTokens, requestFolder, requestTerms } from '../../src/recall/model';
 import type { FolderQuery } from '../../src/recall/folder-query';
 import type { ModelSettings } from '../../src/recall/types';
 
@@ -14,30 +14,63 @@ const input: FolderQuery = {
 const reply = (content: unknown, message: Record<string, unknown> = {}, finishReason = 'stop') => new Response(JSON.stringify({
   choices: [{ finish_reason: finishReason, message: { role: 'assistant', content: JSON.stringify(content), ...message } }]
 }), { headers: { 'content-type': 'application/json' } });
+const bodyOf = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) =>
+  JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { max_tokens: number; messages: { role: string; content: string }[] };
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
+describe('recall endpointFor', () => {
+  it('completes a base address and keeps a full one', () => {
+    expect(endpointFor({ ...settings, endpoint: 'https://api.example.test/v1' }).href).toBe('https://api.example.test/v1/chat/completions');
+    expect(endpointFor({ ...settings, endpoint: 'https://api.example.test/v1/' }).href).toBe('https://api.example.test/v1/chat/completions');
+    expect(endpointFor({ ...settings, endpoint: 'https://api.example.test' }).href).toBe('https://api.example.test/chat/completions');
+    expect(endpointFor({ ...settings, endpoint: 'https://api.example.test/' }).href).toBe('https://api.example.test/chat/completions');
+    expect(endpointFor({ ...settings, endpoint: 'http://127.0.0.1:3425/v1' }).href).toBe('http://127.0.0.1:3425/v1/chat/completions');
+    expect(endpointFor(settings).href).toBe(settings.endpoint);
+  });
+
+  it.each([
+    'http://api.example.test/v1', 'ftp://api.example.test/v1', 'https://api.example.test/v1?key=x', 'https://api.example.test/v1#x',
+    'https://user@api.example.test/v1', 'https://api.example.test/v1/%2f..', 'api.example.test/v1', 'https://api.example.test /v1'
+  ])('still rejects %s', endpoint => {
+    expect(() => endpointFor({ ...settings, endpoint })).toThrow('模型地址无效');
+  });
+});
+
+describe('recall outputTokens', () => {
+  it('uses the matched entry limit capped at 1024, otherwise 768', () => {
+    const entry = { provider: 'p', id: 'm', name: 'M', reasoning: false, toolCall: false };
+    expect(outputTokens(settings)).toBe(768);
+    expect(outputTokens({ ...settings, catalog: { ...entry, output: 393_216 } })).toBe(1024);
+    expect(outputTokens({ ...settings, catalog: { ...entry, output: 512 } })).toBe(512);
+    expect(outputTokens({ ...settings, catalog: { ...entry, output: 0 } })).toBe(768);
+    expect(outputTokens({ ...settings, catalog: { ...entry, output: Number.NaN } })).toBe(768);
+  });
+});
+
 describe('recall requestFolder', () => {
   it('sends only allowlisted projected context and fixed instructions', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ index: 0, reply: '网页讨论的是远程控制工具，适合这个目录。' }));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: '网页讨论的是远程控制工具，适合这个目录。' }));
     vi.stubGlobal('fetch', fetchMock);
     const inputWithPrivateFields = Object.assign({}, input, {
       url: 'https://forum.example.test/private?token=abc', purpose: '手写用途', history: ['past page'], note: 'private note'
     }) as FolderQuery;
-    expect(await requestFolder(settings, inputWithPrivateFields)).toEqual({ index: 0, reply: '网页讨论的是远程控制工具，适合这个目录。' });
+    expect(await requestFolder(settings, inputWithPrivateFields)).toEqual({ folder: '工具/远程控制', reply: '网页讨论的是远程控制工具，适合这个目录。' });
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(settings.endpoint);
     expect(init).toMatchObject({
       method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-key' }
     });
-    const body = JSON.parse(String(init?.body)) as { messages: { role: string; content: string }[] };
+    const body = bodyOf(fetchMock);
+    expect(body.max_tokens).toBe(768);
     expect(body.messages).toHaveLength(2);
     expect(body.messages[0]?.role).toBe('system');
     expect(body.messages[0]?.content).toContain('远程控制');
+    expect(body.messages[0]?.content).toContain('folder');
     expect(body.messages[1]).toEqual({ role: 'user', content: JSON.stringify({
       title: input.title, domain: input.domain, description: input.description,
       folders: input.folders, turns: [], question: ''
@@ -48,14 +81,22 @@ describe('recall requestFolder', () => {
     expect(init?.signal?.aborted).toBe(true);
   });
 
+  it('sends the output limit of the matched catalog entry', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: '适合工具目录。' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const catalog = { provider: 'p', id: 'm', name: 'M', reasoning: false, toolCall: false, output: 512 };
+    await requestFolder({ ...settings, catalog }, input);
+    expect(bodyOf(fetchMock).max_tokens).toBe(512);
+  });
+
   it('includes only the recent-turn whitelist and omits absent descriptions', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ index: null, reply: '没有足够依据，可以告诉我您希望如何归档吗？' }));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: null, reply: '没有足够依据，可以告诉我您希望如何归档吗？' }));
     vi.stubGlobal('fetch', fetchMock);
     const query = Object.assign({
       title: '无标题', domain: '', folders: ['待整理'],
       turns: [{ question: '用途？', answer: '远程连接', folder: '待整理' }], question: '为什么？'
     }, { url: 'https://private.example/secret', history: ['private history'] }) as FolderQuery;
-    expect(await requestFolder({ ...settings, apiKey: '' }, query)).toMatchObject({ index: null });
+    expect(await requestFolder({ ...settings, apiKey: '' }, query)).toMatchObject({ folder: null });
     const init = fetchMock.mock.calls[0]?.[1];
     expect(init?.headers).toEqual({ 'Content-Type': 'application/json' });
     expect(JSON.parse(String(init?.body))).toMatchObject({ messages: [{ role: 'system' }, {
@@ -86,7 +127,7 @@ describe('recall requestFolder', () => {
   });
 
   it('accepts every documented input limit', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ index: 0, reply: '适合工具目录。' }));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '目'.repeat(180), reply: '适合工具目录。' }));
     vi.stubGlobal('fetch', fetchMock);
     const boundaryInput: FolderQuery = {
       title: '题'.repeat(240), domain: `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}`,
@@ -94,7 +135,7 @@ describe('recall requestFolder', () => {
       turns: Array(6).fill({ question: '问'.repeat(300), answer: '答'.repeat(300), folder: '目'.repeat(180) }),
       question: '追'.repeat(300)
     };
-    await expect(requestFolder(settings, boundaryInput)).resolves.toMatchObject({ index: 0 });
+    await expect(requestFolder(settings, boundaryInput)).resolves.toMatchObject({ folder: '目'.repeat(180) });
   });
 
   it.each([
@@ -102,30 +143,60 @@ describe('recall requestFolder', () => {
     '推荐理由是 "开发: 移动端"，按你说的放到工具更合适。',
     '已知你打算做移动开发，建议选「工具」。'
   ])('接受带引号、冒号或讨论移动开发的正常建议 %s', async answer => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(reply({ index: 0, reply: answer })));
-    await expect(requestFolder(settings, input)).resolves.toEqual({ index: 0, reply: answer });
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: answer })));
+    await expect(requestFolder(settings, input)).resolves.toEqual({ folder: '工具/远程控制', reply: answer });
   });
+
   it.each([
-    [{ index: 2, reply: '选择目录。' }], [{ index: -1, reply: '选择目录。' }],
-    [{ index: 0.5, reply: '选择目录。' }], [{ index: '0', reply: '选择目录。' }],
-    [{ index: null, reply: '' }], [{ index: null, reply: '好'.repeat(301) }],
-    [{ index: null, reply: 'Hello there.' }], [{ index: null, reply: '看 https://evil.test 。' }],
-    [{ index: null, reply: '已移动到目录。' }], [{ index: 0, reply: '已经为你移动好了。' }],
-    [{ index: 0, reply: '已帮你保存了。' }], [{ index: 0, reply: '我帮你把页面移到工具目录了。' }],
-    [{ index: 0, reply: '已经放到工具目录了。' }], [{ index: 0, reply: '已将它归类到工具里。' }],
-    [{ index: 0, reply: 'This page was saved.' }],
-    [{ index: 0, reply: '**适合工具目录。**' }], [{ index: 0, reply: '<b>适合工具目录。</b>' }],
-    [{ index: 0, reply: '可以\n归入工具目录。' }], [{ index: null, reply: '可以归档。', extra: 'unexpected' }]
+    [{ folder: '不存在/目录', reply: '选择目录。' }], [{ folder: '', reply: '选择目录。' }],
+    [{ folder: 0, reply: '选择目录。' }], [{ folder: undefined, reply: '选择目录。' }],
+    [{ folder: '工具 / 远程控制', reply: '' }], [{ folder: null, reply: '好'.repeat(301) }],
+    [{ folder: null, reply: 'Hello there.' }], [{ folder: null, reply: '看 https://evil.test 。' }],
+    [{ folder: '工具/远程控制', reply: '已移动到目录。' }],
+    [{ folder: '工具/远程控制', reply: '已经为你移动好了。' }],
+    [{ folder: '工具/远程控制', reply: '已帮你保存了。' }],
+    [{ folder: '工具/远程控制', reply: '我帮你把页面移到工具目录了。' }],
+    [{ folder: '工具/远程控制', reply: '已经放到工具目录了。' }],
+    [{ folder: '工具/远程控制', reply: '已将它归类到工具里。' }],
+    [{ folder: '工具/远程控制', reply: 'This page was saved.' }],
+    [{ folder: '工具/远程控制', reply: '**适合工具目录。**' }], [{ folder: '工具/远程控制', reply: '<b>适合工具目录。</b>' }],
+    [{ folder: '工具/远程控制', reply: '可以\n归入工具目录。' }], [{ folder: null, reply: '可以归档。', extra: 'unexpected' }],
+    [{ folder: '工具/远程控制' }], [{ reply: '选择目录。' }]
   ])('rejects invalid advice %j', async (advice) => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(reply(advice)));
     await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败');
   });
 
+  it('returns the candidate path, accepting spacing differences and an unambiguous leaf name', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ folder: ' 工具 / 远程控制 ', reply: '适合。' }))
+      .mockResolvedValueOnce(reply({ folder: '远程控制', reply: '适合。' }))
+      .mockResolvedValueOnce(reply({ folder: '远程控制', reply: '适合。' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(requestFolder(settings, input)).resolves.toMatchObject({ folder: '工具/远程控制' });
+    await expect(requestFolder(settings, input)).resolves.toMatchObject({ folder: '工具/远程控制' });
+    await expect(requestFolder(settings, { ...input, folders: ['工具/远程控制', '备份/远程控制'] })).rejects.toThrow('模型收藏推荐失败');
+  });
+
+  it('ignores the page own domain in the reply but still rejects other links', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'remove.bg 是在线抠图工具' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '可以试试 https://other.test/remove.bg' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '和 example.com 差不多' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'remove.bg.evil.com 也能用' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const page = { ...input, domain: 'remove.bg' };
+    await expect(requestFolder(settings, page)).resolves.toEqual({ folder: '工具/远程控制', reply: '该网页 是在线抠图工具' });
+    for (let round = 0; round < 3; round++) {
+      await expect(requestFolder(settings, page)).rejects.toThrow('模型收藏推荐失败');
+    }
+  });
+
   it.each([
-    [{ index: 0, reply: '适合工具目录。' }, { tool_calls: [{ type: 'function' }] }, 'stop'],
-    [{ index: 0, reply: '适合工具目录。' }, { refusal: 'cannot comply' }, 'stop'],
-    [{ index: 0, reply: '适合工具目录。' }, {}, 'length'],
-    [{ index: 0, reply: '适合工具目录。' }, { content: '```json\n{}\n```' }, 'stop']
+    [{ folder: '工具/远程控制', reply: '适合工具目录。' }, { tool_calls: [{ type: 'function' }] }, 'stop'],
+    [{ folder: '工具/远程控制', reply: '适合工具目录。' }, { refusal: 'cannot comply' }, 'stop'],
+    [{ folder: '工具/远程控制', reply: '适合工具目录。' }, {}, 'length'],
+    [{ folder: '工具/远程控制', reply: '适合工具目录。' }, { content: '```json\n{}\n```' }, 'stop']
   ] as const)('rejects malformed completion envelope %j %j %s', async (advice, message, finishReason) => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(reply(advice, message, finishReason)));
     await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败');
@@ -133,7 +204,7 @@ describe('recall requestFolder', () => {
 
   it('rejects duplicate JSON response keys', async () => {
     const content = JSON.stringify({ choices: [{ finish_reason: 'stop', message: {
-      role: 'assistant', content: '{"index":0,"index":1,"reply":"适合工具目录。"}'
+      role: 'assistant', content: '{"folder":"工具/远程控制","folder":"资讯/社区","reply":"适合工具目录。"}'
     } }] });
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(content, {
       headers: { 'content-type': 'application/json' }
@@ -141,12 +212,14 @@ describe('recall requestFolder', () => {
     await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败');
   });
 
-  it('keeps the 15-second timeout for folder advice', async () => {
+  it('keeps the 30-second timeout for folder advice', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(() => new Promise<Response>(() => undefined));
     vi.stubGlobal('fetch', fetchMock);
     const result = expect(requestFolder(settings, input)).rejects.toMatchObject({ name: 'TimeoutError' });
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     await result;
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
@@ -154,10 +227,19 @@ describe('recall requestFolder', () => {
 
   it('preserves safe request behavior and generic transport errors', async () => {
     const fetchMock = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(reply({ index: 0, reply: '适合工具目录。' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '适合工具目录。' }))
       .mockRejectedValueOnce(new Error('leaked secret-key and private url'));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(requestFolder(settings, input)).resolves.toEqual({ index: 0, reply: '适合工具目录。' });
+    await expect(requestFolder(settings, input)).resolves.toEqual({ folder: '工具/远程控制', reply: '适合工具目录。' });
     await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败，请检查设置或稍后重试');
+  });
+});
+
+describe('recall requestTerms', () => {
+  it('sends a base address to the completed completion path', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply(['远程控制']));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(requestTerms({ ...settings, endpoint: 'https://api.example.test/v1' }, '远控')).resolves.toEqual(['远程控制']);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.example.test/v1/chat/completions');
   });
 });
