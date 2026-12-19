@@ -514,7 +514,6 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
             {menu && (
               <div className="menu" role="group" aria-label="搜索操作" onClick={() => setMenu(false)}>
                 {!inline && !localTerms && localAction}
-                {!inline && !modelTerms && modelAction}
                 {(text || state?.historyEnabled) && historyAction}
                 <button type="button" className="chip" onClick={() => void openSettings().then(onDismiss).catch(() => setNotice('无法打开设置'))}>
                   <Settings aria-hidden="true" />设置
@@ -539,7 +538,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
         {!modelConfirm && !modelBusy && <span className="ops">
           {localTerms && <span className="terms" title={localTerms.join('、')}>已加搜 {localTerms.join('、')}</span>}
           {(inline || localTerms) && localAction}
-          {(inline || modelTerms) && modelAction}
+          {modelAction}
         </span>}
       </div>
       {(modelConfirm || modelBusy) && <div className="ask" role="status">

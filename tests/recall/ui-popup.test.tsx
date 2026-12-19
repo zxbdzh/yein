@@ -175,6 +175,23 @@ describe('2.0 搜索弹窗', () => {
     expect(screen.queryByText('换个说法搜')).not.toBeInTheDocument();
   });
 
+  it('结果充足时也直接给「用模型补搜」，更多菜单里不再重复', () => {
+    vi.mocked(client.watchPopup).mockImplementation((next) => {
+      next(popupState({ modelConfigured: true }));
+      return () => {};
+    });
+    vi.mocked(client.search).mockReturnValue([
+      ...pages, { ...pages[1]!, title: '抠图', url: 'https://a.test', description: '给头像换白底' }
+    ]);
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: '用模型补搜' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }));
+    expect(screen.getAllByRole('button', { name: '用模型补搜' })).toHaveLength(1);
+  });
+
   it('旧版重复简介不冒充手写用途，优先给出命中的区分线索', () => {
     const summary = '移除图片背景';
     const legacy = { ...pages[1]!, description: summary, purpose: summary };
