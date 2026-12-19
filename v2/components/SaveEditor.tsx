@@ -26,15 +26,16 @@ function showsTarget(saved: SavedBookmark): boolean {
   return document.referrer !== saved.url;
 }
 
-// 模型回复无效时不该让人去查设置；连不上或被拒绝时重试也没用，要指向设置。
-function describeFailure(reason: string): { text: string; settings: boolean } {
+// 模型回复无效时不该让人去查设置；连不上或被拒绝时重试也没用，要指向设置；页面被拦下时只说明原因。
+function describeFailure(reason: string): { text: string; action: 'settings' | 'retry' | 'none' } {
   if (reason.includes('模型没有接受请求') || reason === '模型地址无效' || reason === '模型参数无效') {
-    return { text: '没能连上模型，请到设置里检查接口地址、密钥和模型名。', settings: true };
+    return { text: '没能连上模型，请到设置里检查接口地址、密钥和模型名。', action: 'settings' };
   }
-  if (reason.includes('模型服务暂时不可用')) return { text: '模型服务暂时没有响应，可稍后重试。', settings: false };
-  if (reason.startsWith('模型收藏推荐失败')) return { text: '暂时没收到有效的建议，可稍后重试。', settings: false };
-  if (reason === '模型请求超时') return { text: '模型响应超时，可稍后重试。', settings: false };
-  return { text: reason, settings: false };
+  if (reason.includes('模型服务暂时不可用')) return { text: '模型服务暂时没有响应，可稍后重试。', action: 'retry' };
+  if (reason.startsWith('模型收藏推荐失败')) return { text: '暂时没收到有效的建议，可稍后重试。', action: 'retry' };
+  if (reason === '模型请求超时') return { text: '模型响应超时，可稍后重试。', action: 'retry' };
+  if (reason.includes('不使用 AI 推荐')) return { text: reason, action: 'none' };
+  return { text: reason, action: 'retry' };
 }
 
 interface Turn {
@@ -315,12 +316,12 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
             <p className="se-error" role="alert">
               <CircleAlert {...icon} />
               {problem.text}
-              {problem.settings
+              {problem.action === 'settings'
                 ? <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
                   <Settings {...icon} />
                   去设置
                 </button>
-                : <button type="button" className="se-btn" onClick={() => void ask(problem.question)}>
+                : problem.action === 'retry' && <button type="button" className="se-btn" onClick={() => void ask(problem.question)}>
                   <RotateCcw {...icon} />
                   重试
                 </button>}

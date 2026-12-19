@@ -425,6 +425,14 @@ describe('收藏编辑器', () => {
     expect(screen.queryByRole('button', { name: '重试' })).toBeNull();
   });
 
+  it('页面被拦下时写明原因，不给无用的重试', async () => {
+    const onEdit = vi.fn().mockRejectedValue(new Error('这个页面不使用 AI 推荐：页面上有密码框、验证码框或信用卡输入框。'));
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('页面上有密码框、验证码框或信用卡输入框');
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '去设置' })).toBeNull();
+  });
+
   it('模型服务暂时不可用时只提示稍后重试', async () => {
     const onEdit = vi.fn().mockRejectedValue(new Error('模型收藏推荐失败，模型服务暂时不可用'));
     renderEditor({ ai: ready }, onEdit);

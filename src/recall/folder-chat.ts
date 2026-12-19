@@ -21,7 +21,12 @@ interface Chat {
 export const chatKey = (tabId: number) => 'folder-chat:' + tabId;
 const busy = new Set<string>();
 const expired = '收藏或目录已变化，请重新打开收藏';
-const unavailable = '此页面不使用 AI 推荐';
+// 被拦下的原因要写明：这类情况重试也不会通过。
+const tabUnavailable = '当前标签页不可用（已切走、还在加载或隐私窗口），这次没有 AI 推荐。';
+const urlUnavailable = '这个网址不使用 AI 推荐：属于内网或本地地址、被排除的网站，或网址里带登录、支付等字样。';
+const titleUnavailable = '这个页面不使用 AI 推荐：标题里有登录、支付或密码等字样。';
+const formUnavailable = '这个页面不使用 AI 推荐：页面上有密码框、验证码框或信用卡输入框。';
+const movedUnavailable = '这个页面不使用 AI 推荐：收藏后网页地址变了，请回到原页面重新收藏。';
 const needsPermission = '请到设置重新保存模型配置并授权';
 
 async function allowed(url: string) {
@@ -35,9 +40,8 @@ export async function beginChat(saved: SavedBookmark, tab: Source): Promise<Save
   try {
     const settings = await readModel();
     if (!settings.classify) return { ...saved, ai: { status: 'off' } };
-    if (tab.id === undefined || !tab.active || !tab.url || tab.pendingUrl || tab.incognito || !await allowed(saved.url)) {
-      return blocked(unavailable);
-    }
+    if (tab.id === undefined || !tab.active || !tab.url || tab.pendingUrl || tab.incognito) return blocked(tabUnavailable);
+    if (!await allowed(saved.url)) return blocked(urlUnavailable);
     if (!await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) return blocked(needsPermission);
     const { id, url, parentId } = saved;
     const session = tab.id + ':' + crypto.randomUUID();
@@ -58,7 +62,8 @@ function pageIntro(url: string, includeDescription: boolean) {
   // 论坛等页面常带着没显示出来的登录框，不能因此当成登录页；只有实际渲染出来的敏感输入框才算。
   const sensitive = [...document.querySelectorAll('input[type="password"],[autocomplete="one-time-code"],[autocomplete^="cc-"]')]
     .some(field => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
-  if (document.URL !== url || sensitive) return null;
+  if (document.URL !== url) return 'moved';
+  if (sensitive) return 'form';
   if (!includeDescription) return '';
   return document.querySelector<HTMLMetaElement>('meta[name="description"],meta[property="og:description"]')?.content.slice(0, 480) ?? '';
 }
@@ -72,14 +77,15 @@ async function pageFields(tab: Source, url: string, tabId: number) {
   // 右键收藏未打开的链接时，宿主页的标题和简介与目标无关，也不主动访问目标。
   if (tab.url !== url) return { title: '' };
   const title = plain(tab.title ?? '');
-  if (/\b(?:log[ -]?in|sign[ -]?in|checkout|payment|banking|billing|password)\b|登录|登陆|支付|收银台|密码/iu.test(title)) {
-    throw new Error(unavailable);
+  if (/\b(?:log[ -]?in|sign[ -]?in|checkout|payment|banking|billing|password)\b|登录|登陆|支付|收银台|密码/i.test(title)) {
+    throw new Error(titleUnavailable);
   }
   const brief = title.length < 18 || /^(?:首页|主页|home|welcome|untitled)\b/iu.test(title);
   const [frame] = await chrome.scripting.executeScript({
     target: { tabId }, func: pageIntro, args: [url, brief]
   }).catch(() => []);
-  if (frame?.result === null) throw new Error(unavailable);
+  if (frame?.result === 'moved') throw new Error(movedUnavailable);
+  if (frame?.result === 'form') throw new Error(formUnavailable);
   const description = brief && frame?.result ? plain(frame.result) : '';
   return { title, ...(description ? { description } : {}) };
 }
@@ -103,7 +109,7 @@ async function authorizedModel(chat: Chat) {
   const settings = await readModel();
   if (!settings.classify || settings.endpoint !== chat.endpoint || settings.model !== chat.model
     || !await chrome.permissions.contains({ origins: [modelOrigin(settings)] })) throw new Error(needsPermission);
-  if (!await allowed(chat.ref.url)) throw new Error(unavailable);
+  if (!await allowed(chat.ref.url)) throw new Error(urlUnavailable);
   return settings;
 }
 const leaf = (path: string) => path.split(' / ').at(-1)!.toLowerCase();

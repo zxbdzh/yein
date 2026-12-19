@@ -138,13 +138,23 @@ it('敏感表单不发请求，简介中出现的完整链接和手写用途都�
   vi.spyOn(chrome.tabs, 'get').mockImplementation(async () => short as chrome.tabs.Tab);
   const { ai } = await beginChat(saved, short);
   const session = ai!.session!;
-  executeScript.mockResolvedValueOnce([{ result: null }]);
-  await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow();
+  executeScript.mockResolvedValueOnce([{ result: 'form' }]);
+  await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow('页面上有密码框');
+  executeScript.mockResolvedValueOnce([{ result: 'moved' }]);
+  await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow('网页地址变了');
   expect(ask).not.toHaveBeenCalled();
   executeScript.mockResolvedValueOnce([{ result: '异地远控 https://hidden.test/secret?q=private' }]);
   ask.mockResolvedValueOnce({ folder: '其他书签 / 远程控制', reply: '按远控收好更容易找' });
   await respondToChat(ref, { session, ask: '' });
   expect(ask.mock.calls[0]?.[1].description).toBe('异地远控');
+});
+
+it('标题带登录字样时写明原因，不发请求', async () => {
+  const login = { ...tab, title: '用户登录 - 示例站' };
+  vi.spyOn(chrome.tabs, 'get').mockImplementation(async () => login as chrome.tabs.Tab);
+  const { ai } = await beginChat(saved, login);
+  await expect(respondToChat(ref, { session: ai!.session!, ask: '' })).rejects.toThrow('标题里有登录');
+  expect(ask).not.toHaveBeenCalled();
 });
 
 it('等待时关闭收藏推荐，迟到的回复不能生成可移动的建议', async () => {
