@@ -11,6 +11,7 @@ export function showLauncher(url: string, frameUrl: string, token: string): Prom
   }
   scope.pageCueTriggeredAt = now;
   return new Promise(resolve => {
+    const previous = document.activeElement as HTMLElement | null;
     const host = document.createElement('div');
     const frame = document.createElement('iframe');
     const { port1, port2 } = new MessageChannel();
@@ -27,6 +28,8 @@ export function showLauncher(url: string, frameUrl: string, token: string): Prom
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('focusin', keepFocus);
       host.remove();
+      // 固定层没有原生模态层的焦点归还，关闭后把焦点还给打开前的元素。
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
       delete scope.closePageCue;
       resolve(handled);
     }
