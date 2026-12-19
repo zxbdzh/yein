@@ -192,6 +192,32 @@ describe('recall requestFolder', () => {
     }
   });
 
+  it('keeps ordinary words that merely contain the domain suffix', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'Coolors 是配色方案生成器。' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'GitHub 是一家 company。' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '这是 AI 编程文档。' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '适合放在 co 域名下的工具。' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(requestFolder(settings, { ...input, domain: 'coolors.co' })).resolves.toEqual({ folder: '工具/远程控制', reply: 'Coolors 是配色方案生成器。' });
+    await expect(requestFolder(settings, { ...input, domain: 'github.com' })).resolves.toEqual({ folder: '工具/远程控制', reply: 'GitHub 是一家 company。' });
+    await expect(requestFolder(settings, { ...input, domain: 'claude.ai' })).resolves.toEqual({ folder: '工具/远程控制', reply: '这是 AI 编程文档。' });
+    await expect(requestFolder(settings, { ...input, domain: 'coolors.co' })).resolves.toEqual({ folder: '工具/远程控制', reply: '适合放在 co 域名下的工具。' });
+  });
+
+  it('replaces the page own domain only as a whole domain', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: '把remove.bg收藏起来，docs.remove.bg/docs 写了配置。' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'notremove.bg 也能用' }))
+      .mockResolvedValueOnce(reply({ folder: '工具/远程控制', reply: 'remove.background 也能用' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const page = { ...input, domain: 'remove.bg' };
+    await expect(requestFolder(settings, page)).resolves.toEqual({ folder: '工具/远程控制', reply: '把该网页收藏起来，该网页 写了配置。' });
+    for (let round = 0; round < 2; round++) {
+      await expect(requestFolder(settings, page)).rejects.toThrow('模型收藏推荐失败');
+    }
+  });
+
   it.each([
     [{ folder: '工具/远程控制', reply: '适合工具目录。' }, { tool_calls: [{ type: 'function' }] }, 'stop'],
     [{ folder: '工具/远程控制', reply: '适合工具目录。' }, { refusal: 'cannot comply' }, 'stop'],

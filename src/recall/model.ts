@@ -91,12 +91,13 @@ const performed = /(?:我(?:帮你|为你|替你)?|已经?|成功地?|刚刚)(?:
 const linkPattern = /(?:https?|ftp|file|javascript|data)\s*[:/]|www\.|(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}(?:\b|\/)/iu;
 
 // 软件名常带网页自己的域名，回复里提到它不算给链接；换成中性说法后仍按链接防护校验。
+// 只认完整域名和它的上级域名，且两侧不能再接域名或单词字符：单独的后缀（co、com、bg）会把 Coolors、company、AI 这类词改坏。
 function ownDomainPattern(domain: string): RegExp | undefined {
   const labels = domain.toLowerCase().split('.');
   if (labels.length < 2 || labels.every(label => /^\d+$/u.test(label))
     || !labels.every(label => /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/u.test(label))) return undefined;
-  const suffixes = labels.map((_, index) => labels.slice(index).join('.').replace(/\./gu, '\\.'));
-  return new RegExp(`(?:[\\p{L}\\p{N}-]+\\.)*(?:${suffixes.join('|')})(?:\\/[^\\s\\p{P}]*)?`, 'giu');
+  const suffixes = labels.slice(0, -1).map((_, index) => labels.slice(index).join('.').replace(/\./gu, '\\.'));
+  return new RegExp(`(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]+\\.)*(?:${suffixes.join('|')})(?:\\/[^\\s\\p{P}]*)?(?![A-Za-z0-9-]|\\.[A-Za-z0-9-])`, 'giu');
 }
 
 const folderKey = (text: string) => text.trim().toLowerCase().replace(/\s*\/\s*/gu, ' / ').replace(/\s+/gu, ' ');
