@@ -5,17 +5,24 @@
   --se-fg2: #3f4e69;
   --se-fg3: #5f6e89;
   --se-line: #d9e1ee;
+  --se-field: #ffffff;
   --se-accent: #1d4ed8;
   --se-accent-ink: #1e40af;
+  --se-accent-strong: #1e40af;
+  --se-on-accent: #ffffff;
+  --se-accent-soft: #e8effc;
+  --se-accent-hover: #eef3fd;
+  --se-tag: #ffffff24;
   --se-danger: #b42318;
+  --se-radius: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
-  padding: 10px 14px;
+  padding: 12px 14px;
   background: var(--se-bg);
   color: var(--se-fg);
-  font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+  font: 13px/19px system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'Noto Sans CJK SC', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -27,8 +34,14 @@
   --se-fg2: #b6bcb9;
   --se-fg3: #8d9491;
   --se-line: #272b2a;
+  --se-field: #191c1c;
   --se-accent: #c8f24f;
   --se-accent-ink: #c8f24f;
+  --se-accent-strong: #d9f97a;
+  --se-on-accent: #121414;
+  --se-accent-soft: #1c2213;
+  --se-accent-hover: #1c1f1e;
+  --se-tag: #12141433;
   --se-danger: #ff9c8f;
 }
 
@@ -36,18 +49,6 @@
 .se *::before,
 .se *::after {
   box-sizing: border-box;
-}
-
-.se-head,
-.se-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  min-width: 0;
-}
-.se-head {
-  flex-wrap: nowrap;
 }
 
 .se :where(button, input) {
@@ -58,10 +59,60 @@
   color: inherit;
 }
 
-.se-state {
+/* 图标只是装饰：统一 14px，颜色跟所在文字走 */
+.se-icon {
+  width: 14px;
+  height: 14px;
   flex: none;
+}
+
+.se-spin {
+  animation: se-spin 1s linear infinite;
+}
+
+@keyframes se-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .se-spin {
+    animation: none;
+  }
+}
+
+.se-head,
+.se-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.se-head {
+  flex-wrap: nowrap;
+}
+
+.se-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
   font-weight: 600;
   color: var(--se-accent-ink);
+}
+
+/* 状态图标做成实心小圆，收藏成功的确认感更强 */
+.se-state .se-icon {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--se-accent);
+  color: var(--se-on-accent);
+  stroke-width: 3;
 }
 
 .se-folder,
@@ -78,8 +129,15 @@
   color: var(--se-fg2);
 }
 
+.se-folder::before,
+.se-title::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--se-fg3);
+}
+
 .se-title {
-  flex: 1 1 96px;
+  flex: 1 1 72px;
   color: var(--se-fg3);
 }
 
@@ -88,51 +146,54 @@
 }
 
 .se-close {
-  flex: none;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin-left: auto;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--se-radius);
   background: none;
   color: var(--se-fg3);
   cursor: pointer;
 }
 
-.se-close svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-}
-
 .se-close:hover {
+  background: var(--se-accent-hover);
   color: var(--se-accent-ink);
 }
 
 .se-btn {
+  display: inline-flex;
   flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
   max-width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 9px;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 3px 8px;
   border: 1px solid var(--se-line);
-  border-radius: 6px;
+  border-radius: var(--se-radius);
   background: none;
   color: var(--se-accent-ink);
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .se-btn {
+    transition: background-color 0.12s, border-color 0.12s;
+  }
 }
 
 .se-btn:hover:enabled {
   border-color: var(--se-accent);
+  background: var(--se-accent-hover);
 }
 
 .se-btn:disabled {
@@ -140,21 +201,64 @@
   cursor: default;
 }
 
+/* 主操作：通栏实心，目录名可换行，AI / 本机 标记靠右 */
+.se-move {
+  display: flex;
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-color: var(--se-accent);
+  background: var(--se-accent);
+  color: var(--se-on-accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.se-move:hover:enabled {
+  border-color: var(--se-accent-strong);
+  background: var(--se-accent-strong);
+}
+
+.se-move:disabled {
+  border-color: var(--se-line);
+  background: var(--se-line);
+  color: var(--se-fg3);
+}
+
+.se-path {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.se-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--se-tag);
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .se-input {
   flex: 1 1 94px;
   min-width: 0;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 1px solid var(--se-line);
-  border-radius: 6px;
-  background: none;
+  border-radius: var(--se-radius);
+  background: var(--se-field);
   outline: 0;
 }
 
 .se-input:focus {
-  outline: 0;
-  box-shadow: inset 0 0 0 1px var(--se-accent);
   border-color: var(--se-accent);
+  box-shadow: 0 0 0 3px var(--se-accent-soft);
+  outline: 0;
 }
 
 .se-btn:focus-visible,
@@ -163,23 +267,38 @@
   outline-offset: 1px;
 }
 
-.se-error {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--se-danger);
-  font-size: 12px;
-}
-
+.se-error,
 .se-note {
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--se-fg2);
   font-size: 12px;
+}
+
+.se-error {
+  color: var(--se-danger);
+}
+
+.se-note {
+  color: var(--se-fg2);
+}
+
+.se-error > .se-icon,
+.se-note > .se-icon {
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 
 .se-note .se-btn,
 .se-error .se-btn {
   margin-left: 6px;
+}
+
+/* 窄提示把用途和动作分成两行，保留一整行给保存、取消和对话。 */
+@media (max-width: 460px) {
+  .se-purpose,
+  .se-row:has([aria-expanded]) .se-input {
+    flex-basis: 100%;
+  }
 }
 
 .se-compose {
@@ -191,27 +310,25 @@
   flex: none;
 }
 
-.se-move {
-  display: inline-flex;
-  align-items: center;
+/* AI 回复单独成块：浅色底加左上角标记，和下面的操作区分开 */
+.se-reply {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  min-width: 0;
-  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--se-accent-soft);
 }
 
-.se-path {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.se-tag {
-  margin-left: 6px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--se-line);
-  color: var(--se-fg2);
+.se-mark {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  color: var(--se-accent-ink);
   font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
 }
 
 /* 对话区限高，弹窗整体高度有界，长回复在区内滚动 */
@@ -219,7 +336,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 168px;
+  max-height: 160px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -231,7 +348,12 @@
   overflow-wrap: anywhere;
 }
 
-.se-q {
+.se-chat .se-q {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 0 4px auto;
+  padding: 3px 8px;
+  border-radius: var(--se-radius);
+  background: var(--se-field);
   color: var(--se-fg2);
-  font-size: 12px;
 }

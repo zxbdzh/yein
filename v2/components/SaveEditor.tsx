@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import {
+  Check, ChevronUp, CircleAlert, Eraser, FolderInput, MessageCircle, PencilLine, RotateCcw, Send, Settings, Sparkles, X
+} from 'lucide-react';
 import { purposeLimit, questionLimit } from '../../src/recall/save-types';
 import type { SaveChange, SavedBookmark } from '../../src/recall/save-types';
 import './save-editor.css';
+
+// 图标只是装饰，不进按钮的可访问名称。
+const icon = { className: 'se-icon', 'aria-hidden': true } as const;
 
 interface SaveEditorProps {
   saved: SavedBookmark;
@@ -143,7 +149,10 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   return (
     <div className="se" onKeyDown={onKeyDown}>
       <div className="se-head">
-        <span className="se-state">{moved ? '已移到' : current.created ? '已收藏' : '已在'}</span>
+        <span className="se-state">
+          <Check {...icon} />
+          {moved ? '已移到' : current.created ? '已收藏' : '已在'}
+        </span>
         <span className="se-folder" title={current.folder}>
           {current.folder}
         </span>
@@ -153,11 +162,78 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
           </span>
         )}
         <button type="button" className="se-close" aria-label="关闭" onClick={onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <X {...icon} />
         </button>
       </div>
+
+      {canAsk && (turns.length > 0 || (chatting && unanswered)) && (
+        <div className={turns.length ? 'se-reply' : undefined}>
+          {turns.length > 0 && (
+            <span className="se-mark" aria-hidden="true">
+              <Sparkles {...icon} /> AI
+            </span>
+          )}
+          <ul className="se-chat" ref={history} aria-live="polite">
+            {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
+              <li key={index}>
+                {chatting && turn.question && <p className="se-q">{turn.question}</p>}
+                <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
+              </li>
+            ))}
+            {chatting && unanswered && <li><p className="se-q">{unanswered}</p></li>}
+          </ul>
+        </div>
+      )}
+
+      {canAsk && asking && (
+        <p className="se-note" role="status">
+          <Sparkles aria-hidden="true" className="se-icon se-spin" />
+          {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中，本机推荐可先用…'}
+        </p>
+      )}
+
+      {ai?.status === 'off' && (
+        <p className="se-note">
+          还没开启 AI 推荐。
+          <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
+            <Settings {...icon} />
+            去设置
+          </button>
+        </p>
+      )}
+
+      {ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
+
+      {canAsk && failure && (
+        <p className="se-error" role="alert">
+          <CircleAlert {...icon} />
+          {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。'
+            : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
+          <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
+            <RotateCcw {...icon} />
+            重试
+          </button>
+        </p>
+      )}
+
+      {canAsk && chatting && (
+        <div className="se-row se-compose">
+          <input
+            className="se-input"
+            autoFocus
+            value={question}
+            maxLength={questionLimit}
+            placeholder="说说想怎么改"
+            aria-label="问 AI"
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={onQuestionKeyDown}
+          />
+          <button type="button" className="se-btn" disabled={asking || busy || !question.trim()} onClick={send}>
+            <Send {...icon} />
+            发送
+          </button>
+        </div>
+      )}
 
       <div className="se-row">
         {editing ? (
@@ -173,9 +249,11 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
               onChange={(event) => setDraft(event.target.value)}
             />
             <button type="button" className="se-btn" disabled={busy} onClick={() => void commit((draft ?? '').trim())}>
+              <Check {...icon} />
               保存
             </button>
             <button type="button" className="se-btn" onClick={() => setDraft(undefined)}>
+              <X {...icon} />
               取消
             </button>
           </>
@@ -187,97 +265,45 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
               </span>
             )}
             <button type="button" className="se-btn" onClick={() => setDraft(current.purpose)}>
+              <PencilLine {...icon} />
               {current.purpose ? '改用途' : '补用途'}
             </button>
             {current.purpose && (
               <button type="button" className="se-btn" disabled={busy} onClick={() => void commit('')}>
+                <Eraser {...icon} />
                 清空
               </button>
             )}
           </>
         )}
-        {suggested && (
-          <button
-            type="button"
-            className="se-btn se-move"
-            aria-label={`移到 ${suggested.path}`}
-            title={suggested.path}
-            disabled={busy || asking}
-            onClick={move}
-          >
-            移到 <span className="se-path">{suggested.path}</span>
-            <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
+        {canAsk && (
+          <button type="button" className="se-btn" aria-expanded={chatting} onClick={() => setChatting(open => !open)}>
+            {chatting ? <ChevronUp {...icon} /> : <MessageCircle {...icon} />}
+            {chatting ? '收起对话' : '聊一聊'}
           </button>
         )}
       </div>
 
       {error && (
         <p className="se-error" role="alert">
+          <CircleAlert {...icon} />
           {error}
         </p>
       )}
 
-      {ai?.status === 'off' && (
-        <p className="se-note">
-          还没开启 AI 推荐。
-          <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
-            去设置
-          </button>
-        </p>
-      )}
-
-      {ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
-
-      {canAsk && (
-        <>
-          {asking && (
-            <p className="se-note" role="status">
-              {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中，本机推荐可先用…'}
-            </p>
-          )}
-          {(turns.length > 0 || (chatting && unanswered)) && (
-            <ul className="se-chat" ref={history} aria-live="polite">
-              {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
-                <li key={index}>
-                  {chatting && turn.question && <p className="se-q">{turn.question}</p>}
-                  <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
-                </li>
-              ))}
-              {chatting && unanswered && <li><p className="se-q">{unanswered}</p></li>}
-            </ul>
-          )}
-          {failure && (
-            <p className="se-error" role="alert">
-              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。'
-                : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
-              <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
-                重试
-              </button>
-            </p>
-          )}
-          <div className="se-row se-compose">
-            <button type="button" className="se-btn" aria-expanded={chatting} onClick={() => setChatting(open => !open)}>
-              {chatting ? '收起对话' : '聊一聊'}
-            </button>
-            {chatting && (
-              <>
-                <input
-                  className="se-input"
-                  autoFocus
-                  value={question}
-                  maxLength={questionLimit}
-                  placeholder="说说想怎么改"
-                  aria-label="问 AI"
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={onQuestionKeyDown}
-                />
-                <button type="button" className="se-btn" disabled={asking || busy || !question.trim()} onClick={send}>
-                  发送
-                </button>
-              </>
-            )}
-          </div>
-        </>
+      {suggested && (
+        <button
+          type="button"
+          className="se-btn se-move"
+          aria-label={`移到 ${suggested.path}`}
+          title={suggested.path}
+          disabled={busy || asking}
+          onClick={move}
+        >
+          <FolderInput {...icon} />
+          移到 <span className="se-path">{suggested.path}</span>
+          <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
+        </button>
       )}
     </div>
   );

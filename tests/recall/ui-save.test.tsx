@@ -353,4 +353,18 @@ describe('收藏编辑器', () => {
     expect(await screen.findByText('放工具/图片')).toBeVisible();
     expect(screen.getByRole('button', { name: /移到 工具\/图片/ })).toHaveTextContent('AI');
   });
+
+  it('先读推荐理由，再依次访问补用途、聊一聊和移到', async () => {
+    const onEdit = vi.fn().mockResolvedValue({
+      ...base, ai: { ...ready, reply: '建议放工具/图片' }, suggested: { id: '9', path: '工具/图片' }
+    });
+    renderEditor({ ai: ready }, onEdit);
+
+    const reply = await screen.findByText('建议放工具/图片');
+    const purpose = screen.getByRole('button', { name: '补用途' });
+    const chat = screen.getByRole('button', { name: '聊一聊' });
+    expect(reply).toAppearBefore(purpose);
+    expect(purpose).toAppearBefore(chat);
+    expect(chat).toAppearBefore(screen.getByRole('button', { name: '移到 工具/图片' }));
+  });
 });

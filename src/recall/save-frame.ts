@@ -17,7 +17,7 @@ export function showSaveFrame(url: string, frameUrl: string, token: string): Pro
     }
     scope.closeSiftmarkSave = close;
     host.style.cssText = 'all: initial !important; position: fixed !important; right: 16px !important; bottom: 16px !important; z-index: 2147483647 !important;';
-    frame.style.cssText = 'display: block; width: min(344px, 100vw - 32px); height: 0; max-height: calc(100vh - 32px); border: 0; border-radius: 10px; box-shadow: 0 4px 22px #0002;';
+    frame.style.cssText = 'display: block; width: min(344px, 100vw - 32px); height: 0; max-height: calc(100vh - 32px); border: 0; border-radius: 14px; box-shadow: 0 10px 30px #101a2e2e, 0 2px 6px #101a2e1a;';
     frame.title = '收藏网页';
     frame.src = frameUrl;
     // 不把令牌、目录名、用途等放在宿主页的 DOM、网址或公开消息里。
