@@ -93,7 +93,9 @@ function bookmarkIndex(tree: Node[]) {
 
 export async function availableFolders() {
   const { nodes, choice, writable } = bookmarkIndex(await chrome.bookmarks.getTree());
-  return nodes.filter(node => node.title.trim() && node.parentId !== '0' && writable(node))
+  // 带子目录的文件夹只是分类层，推荐到这一层会把书签丢进空壳，不作为候选。
+  return nodes.filter(node => node.title.trim() && node.parentId !== '0' && writable(node)
+    && !(node.children ?? []).some(child => child.url === undefined))
     .flatMap(node => choice(node.id) ?? []);
 }
 

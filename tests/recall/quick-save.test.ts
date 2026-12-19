@@ -106,11 +106,22 @@ it('目录名自带分隔符时，不能按两条完全相同的显示路径移�
   const combined = { id: '9', parentId: other.id, title: unrelated.title + ' / ' + folder.title, children: [] as Node[] };
   combined.children.push({ id: '10', parentId: combined.id, title: '参考', url: 'https://studio.example.test/a' });
   other.children.push(combined);
-  expect((await availableFolders()).map(item => item.id)).toEqual([folder.id, unrelated.id]);
+  // 8 号子目录让「无关资料」变成分类层，不再作为候选；只剩真正的叶子目录。
+  expect((await availableFolders()).map(item => item.id)).toEqual([folder.id]);
   const saved = await quickSave(input);
   expect(saved.suggested).toBeUndefined();
   await expect(editSaved(saved, { moveTo: combined.id, path: '其他书签 / 无关资料 / 商品修图' })).rejects.toThrow('失效');
   expect(move).not.toHaveBeenCalled();
+});
+
+it('带子目录的分类层不作为推荐候选，只推荐能直接放书签的目录', async () => {
+  const group = { id: '20', parentId: other.id, title: 'AI与Agent', children: [] as Node[] };
+  const chat = { id: '21', parentId: group.id, title: '对话与检索', children: [] as Node[] };
+  group.children.push(chat);
+  other.children.push(group);
+  const folders = await availableFolders();
+  expect(folders.map(item => item.path)).not.toContain('其他书签 / AI与Agent');
+  expect(folders.map(item => item.path)).toContain('其他书签 / AI与Agent / 对话与检索');
 });
 
 it('同名建议能核对上级；改名后即使同站仍然匹配也不能按旧路径移入', async () => {
