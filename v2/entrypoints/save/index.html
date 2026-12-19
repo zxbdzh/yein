@@ -4,8 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>收藏网页</title>
+    <style>
+      /* 外层 iframe 接收高度会晚一帧。内层也贴底，短窗口单独滚动，按钮就不会跳位。 */
+      html { overflow: hidden; }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column-reverse;
+        overflow-y: auto;
+        scrollbar-width: none;
+        background: var(--field);
+      }
+      #root { flex: none; }
+    </style>
   </head>
-  <body style="margin:0">
+  <body>
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
-  Check, ChevronUp, CircleAlert, Eraser, FolderInput, MessageCircle, PencilLine, RotateCcw, Send, Settings, Sparkles, X
+  Check, ChevronUp, CircleAlert, Eraser, FolderInput, MessageCircle, PencilLine, RotateCcw, Send, Settings, Sparkle, X
 } from 'lucide-react';
 import { purposeLimit, questionLimit } from '../../src/recall/save-types';
 import type { SaveChange, SavedBookmark } from '../../src/recall/save-types';
@@ -9,6 +9,10 @@ import './save-editor.css';
 
 // 图标只是装饰，不进按钮的可访问名称。
 const icon = { className: 'se-icon', 'aria-hidden': true } as const;
+
+function Signal({ waiting = false }: { waiting?: boolean }) {
+  return <span className="se-signal" data-waiting={waiting} aria-hidden="true"><Sparkle {...icon} /></span>;
+}
 
 interface SaveEditorProps {
   saved: SavedBookmark;
@@ -40,6 +44,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState('');
   const [chatting, setChatting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
   const history = useRef<HTMLUListElement>(null);
   const [slow, setSlow] = useState(false);
   const [hover, setHover] = useState(false);
@@ -170,9 +175,21 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
     void ask('');
   }, [ask, saved.ai]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (history.current) history.current.scrollTop = history.current.scrollHeight;
   }, [turns, chatting, unanswered]);
+
+  // 只量内容，让外层从当前高度过渡；收起再展开时不把隐藏的零高度当作新回复。
+  useLayoutEffect(() => {
+    const box = stage.current!;
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const size = entry?.borderBoxSize[0];
+      if (size?.inlineSize) box.style.height = size.blockSize + 'px';
+    });
+    observer.observe(box.firstElementChild!, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, []);
 
   // 只有保存成功才收起输入框，失败或中途移动文件夹都留着草稿。
   async function commit(value: string) {
@@ -238,81 +255,85 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
         </button>
       </div>
 
-      {!moved && canAsk && (turns.length > 0 || (chatting && unanswered)) && (
-        <div className={turns.length ? 'se-reply' : undefined} data-expanded={chatting}>
-          {turns.length > 0 && (
-            <span className="se-mark">
-              <Sparkles {...icon} /> {revised ? 'AI · 改荐' : 'AI'}
-            </span>
+      <div className="se-stage" ref={stage}>
+        <div className="se-feedback">
+          {!moved && canAsk && (turns.length > 0 || (chatting && unanswered)) && (
+            <div className={turns.length ? 'se-reply' : undefined} data-expanded={chatting}>
+              {turns.length > 0 && (
+                <span className="se-mark">
+                  <Signal /> {revised ? 'AI · 改荐' : 'AI'}
+                </span>
+              )}
+              <ul className="se-chat" ref={history} aria-live="polite">
+                {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
+                  <li key={chatting ? index : turns.length - 1}>
+                    {chatting && turn.question && <p className="se-q">{turn.question}</p>}
+                    <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
+                  </li>
+                ))}
+                {chatting && unanswered && <li><p className="se-q">{unanswered}</p></li>}
+              </ul>
+            </div>
           )}
-          <ul className="se-chat" ref={history} aria-live="polite">
-            {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
-              <li key={chatting ? index : turns.length - 1}>
-                {chatting && turn.question && <p className="se-q">{turn.question}</p>}
-                <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
-              </li>
-            ))}
-            {chatting && unanswered && <li><p className="se-q">{unanswered}</p></li>}
-          </ul>
+
+          {canAsk && asking && (
+            <div className="se-note se-wait" role="status">
+              <Signal waiting={!incoming} />
+              {incoming ? <>AI 已回复<button className="se-btn" type="button" onClick={() => {
+                guards.current.clear();
+                setHeld(false);
+              }}>查看</button></> : correcting ? '正在根据你的说明调整…'
+                : slow ? (suggested ? '还在等 AI，可先用本机建议' : '还在等 AI，书签已保存') : 'AI 推荐中…'}
+            </div>
+          )}
+
+          {!moved && ai?.status === 'off' && (
+            <p className="se-note">
+              还没开启 AI 推荐。
+              <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
+                <Settings {...icon} />
+                去设置
+              </button>
+            </p>
+          )}
+
+          {!moved && ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
+
+          {canAsk && failure && (
+            <p className="se-error" role="alert">
+              <CircleAlert {...icon} />
+              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没收到有效的建议，可稍后重试。'
+                : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
+              <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
+                <RotateCcw {...icon} />
+                重试
+              </button>
+            </p>
+          )}
+
+          {moved && question && <label className="se-note">未发送的草稿
+            <input className="se-input" value={question} readOnly onKeyDown={event => { if (event.key === 'Enter') event.stopPropagation(); }} />
+          </label>}
+          {!moved && canAsk && chatting && (
+            <div className="se-row se-compose">
+              <input
+                className="se-input"
+                autoFocus
+                value={question}
+                maxLength={questionLimit}
+                placeholder="说说想怎么改"
+                aria-label="问 AI"
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={onQuestionKeyDown}
+              />
+              <button type="button" className="se-btn" disabled={asking || busy || !question.trim()} onClick={send}>
+                <Send {...icon} />
+                发送
+              </button>
+            </div>
+          )}
         </div>
-      )}
-
-      {canAsk && asking && (
-        <div className="se-note se-wait" role="status">
-          <Sparkles aria-hidden="true" className={incoming ? 'se-icon' : 'se-icon se-spin'} />
-          {incoming ? <>AI 已回复<button className="se-btn" type="button" onClick={() => {
-            guards.current.clear();
-            setHeld(false);
-          }}>查看</button></> : correcting ? '正在根据你的说明调整…'
-            : slow ? (suggested ? '还在等 AI，可先用本机建议' : '还在等 AI，书签已保存') : 'AI 推荐中…'}
-        </div>
-      )}
-
-      {!moved && ai?.status === 'off' && (
-        <p className="se-note">
-          还没开启 AI 推荐。
-          <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
-            <Settings {...icon} />
-            去设置
-          </button>
-        </p>
-      )}
-
-      {!moved && ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
-
-      {canAsk && failure && (
-        <p className="se-error" role="alert">
-          <CircleAlert {...icon} />
-          {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没收到有效的建议，可稍后重试。'
-            : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
-          <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
-            <RotateCcw {...icon} />
-            重试
-          </button>
-        </p>
-      )}
-
-      {moved && question && <label className="se-note">未发送的草稿
-        <input className="se-input" value={question} readOnly onKeyDown={event => { if (event.key === 'Enter') event.stopPropagation(); }} />
-      </label>}
-      {!moved && canAsk && chatting && (
-        <div className="se-row se-compose">
-          <input
-            className="se-input"
-            autoFocus
-            value={question}
-            maxLength={questionLimit}
-            placeholder="说说想怎么改"
-            aria-label="问 AI"
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={onQuestionKeyDown}
-          />
-          <button type="button" className="se-btn" disabled={asking || busy || !question.trim()} onClick={send}>
-            <Send {...icon} />
-            发送
-          </button>
-        </div>
-      )}
+      </div>
 
       <div className="se-row">
         {editing ? (
@@ -370,26 +391,30 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
         </p>
       )}
 
-      {moved ? (
-        <div className="se-done" role="status">
-          <Check {...icon} /><b>已移到</b><span>{current.folder}</span>
+      <div className="se-destination">
+        <div>
+          {moved ? (
+            <div className="se-done" role="status">
+              <Check {...icon} /><b>已移到</b><span>{current.folder}</span>
+            </div>
+          ) : correcting ? (
+            <button type="button" className="se-btn se-move" disabled>正在重新推荐</button>
+          ) : suggested && (
+            <>
+              <button type="button" className="se-btn se-move" aria-label={`移到 ${suggested.path}`}
+                disabled={busy} onClick={move}
+                onFocus={() => guard('focus', true)} onBlur={() => guard('focus', false)}
+                onPointerEnter={() => guard('hover', true)} onPointerLeave={() => guard('hover', false)}
+                onPointerDown={() => guard('press', true)}>
+                <FolderInput {...icon} />移到
+                <span className="se-path" key={suggested.id}>{suggested.label ?? suggested.path.split(' / ').at(-1)}</span>
+                <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
+              </button>
+              {suggested.path.includes(' / ') && <span className="se-full-path" aria-hidden="true">{suggested.path}</span>}
+            </>
+          )}
         </div>
-      ) : correcting ? (
-        <button type="button" className="se-btn se-move" disabled>正在重新推荐</button>
-      ) : suggested && (
-        <div className="se-destination">
-          <button type="button" className="se-btn se-move" aria-label={`移到 ${suggested.path}`}
-            disabled={busy} onClick={move}
-            onFocus={() => guard('focus', true)} onBlur={() => guard('focus', false)}
-            onPointerEnter={() => guard('hover', true)} onPointerLeave={() => guard('hover', false)}
-            onPointerDown={() => guard('press', true)}>
-            <FolderInput {...icon} />移到
-            <span className="se-path" key={suggested.id}>{suggested.label ?? suggested.path.split(' / ').at(-1)}</span>
-            <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
-          </button>
-          {suggested.path.includes(' / ') && <span className="se-full-path" aria-hidden="true">{suggested.path}</span>}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
