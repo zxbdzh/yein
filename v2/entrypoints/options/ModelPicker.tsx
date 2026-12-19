@@ -127,6 +127,9 @@ export default function ModelPicker({ endpoint, savedEndpoint, onPick, onClose }
                 ))}
               </ul>
             )}
+            {remote && !remote.loading && !remote.error && remote.list.length === 0 && (
+              <p className="hint">接口没有返回任何模型</p>
+            )}
           </>
         )}
       </div>
@@ -151,6 +154,7 @@ export default function ModelPicker({ endpoint, savedEndpoint, onPick, onClose }
           <>
             <input
               type="text"
+              autoFocus
               aria-label="搜索服务商"
               placeholder="搜索服务商"
               value={query}

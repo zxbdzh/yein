@@ -51,6 +51,8 @@ export default function App() {
   const [notice, showNotice] = useState<{ area: string; message: string }>();
   const shown = useRef({ history: false, summary: false });
   const mounted = useRef(true);
+  const modelInput = useRef<HTMLInputElement>(null);
+  const pickerToggle = useRef<HTMLButtonElement>(null);
   // 自己操作起止和每次同步都推进序号，在途的过期同步结果直接丢弃；操作进行中同步不落地。
   const busy = useRef(0);
   const version = useRef(0);
@@ -362,11 +364,12 @@ export default function App() {
               <div className="ctl">
                 <input
                   id="model-name"
+                  ref={modelInput}
                   type="text"
                   value={model.model}
                   onChange={(event) => setModel({ ...model, model: event.target.value })}
                 />
-                <button type="button" onClick={() => setPickerOpen(!pickerOpen)}>识别模型</button>
+                <button type="button" ref={pickerToggle} onClick={() => setPickerOpen(!pickerOpen)}>识别模型</button>
               </div>
             </div>
             {pickerOpen && (
@@ -376,8 +379,12 @@ export default function App() {
                 onPick={(name) => {
                   setModel({ ...model, model: name });
                   setPickerOpen(false);
+                  modelInput.current?.focus();
                 }}
-                onClose={() => setPickerOpen(false)}
+                onClose={() => {
+                  setPickerOpen(false);
+                  pickerToggle.current?.focus();
+                }}
               />
             )}
             <div className="row">
