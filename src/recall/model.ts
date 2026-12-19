@@ -171,13 +171,19 @@ export async function responsePayload(response: Response, signal: AbortSignal, m
 
 type ChatMessage = { role: 'system' | 'user'; content: string };
 
+/** 请求没到模型或被模型拒绝：网络、地址、密钥或服务状态，不是回复内容的问题。 */
+class Unreachable extends Error {
+  constructor(readonly busy: boolean) { super('模型请求失败'); }
+}
 async function requestModel<T>(
   settings: ModelSettings,
   endpoint: URL,
   messages: ChatMessage[],
   signal: AbortSignal | undefined,
   parse: (payload: unknown) => T,
-  failureMessage: string
+  failureMessage: string,
+  // 请求没到模型或被拒绝时的说法；不传就和失败说法一样。
+  reach: { offline: string; busy: string } = { offline: failureMessage, busy: failureMessage }
 ): Promise<T> {
   signal?.throwIfAborted();
   const controller = new AbortController();
@@ -189,26 +195,31 @@ async function requestModel<T>(
     timer = setTimeout(() => controller.abort(new DOMException('模型请求超时', 'TimeoutError')), timeoutMs);
   });
   const request = async () => {
-    const response = await fetch(endpoint.href, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {}) },
-      body: JSON.stringify({ model: settings.model, messages, temperature: 0, max_tokens: outputTokens(settings), stream: false }),
-      credentials: 'omit',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store',
-      signal: controller.signal
-    });
-    if (!response.ok || response.redirected || (response.url && response.url !== endpoint.href)) throw new Error('模型请求失败');
-    if (!/^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/iu.test(response.headers.get('content-type') ?? '')) throw new Error('模型响应格式无效');
+    let response: Response;
+    try {
+      response = await fetch(endpoint.href, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {}) },
+        body: JSON.stringify({ model: settings.model, messages, temperature: 0, max_tokens: outputTokens(settings), stream: false }),
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+    } catch { throw new Unreachable(false); }
+    if (response.status === 408 || response.status === 429 || response.status >= 500) throw new Unreachable(true);
+    if (!response.ok || response.redirected || (response.url && response.url !== endpoint.href)) throw new Unreachable(false);
+    if (!/^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) throw new Unreachable(false);
     const payload = await responsePayload(response, controller.signal);
     controller.signal.throwIfAborted();
     return parse(payload);
   };
   try {
     return await Promise.race([request(), cancelled]);
-  } catch {
+  } catch (error) {
     if (controller.signal.aborted) throw controller.signal.reason;
+    if (error instanceof Unreachable) throw new Error(error.busy ? reach.busy : reach.offline);
     throw new Error(failureMessage);
   } finally {
     clearTimeout(timer);
@@ -271,5 +282,8 @@ export async function requestFolder(
   return requestModel(settings, endpoint, [
     { role: 'system', content: folderInstruction },
     { role: 'user', content: query.content }
-  ], signal, (payload) => parseFolderCompletion(payload, query.folders, query.domain), '模型收藏推荐失败，请检查设置或稍后重试');
+  ], signal, (payload) => parseFolderCompletion(payload, query.folders, query.domain), '模型收藏推荐失败，请稍后重试', {
+    offline: '模型收藏推荐失败，模型没有接受请求，请检查设置',
+    busy: '模型收藏推荐失败，模型服务暂时不可用'
+  });
 }

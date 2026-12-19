@@ -257,7 +257,24 @@ describe('recall requestFolder', () => {
       .mockRejectedValueOnce(new Error('leaked secret-key and private url'));
     vi.stubGlobal('fetch', fetchMock);
     await expect(requestFolder(settings, input)).resolves.toEqual({ folder: '工具/远程控制', reply: '适合工具目录。' });
-    await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败，请检查设置或稍后重试');
+    await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败，模型没有接受请求，请检查设置');
+  });
+
+  it('separates an unusable reply from a refused request and a busy service', async () => {
+    const refused = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('{"error":"unauthorized"}', { status: 401, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }));
+    vi.stubGlobal('fetch', refused);
+    for (let round = 0; round < 3; round++) {
+      await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败，模型没有接受请求，请检查设置');
+    }
+    for (const status of [408, 429, 500, 503]) {
+      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status, headers: { 'content-type': 'application/json' } })));
+      await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败，模型服务暂时不可用');
+    }
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: 'none' })));
+    await expect(requestFolder(settings, input)).rejects.toThrow(new Error('模型收藏推荐失败，请稍后重试'));
   });
 });
 

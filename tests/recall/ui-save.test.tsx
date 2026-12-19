@@ -417,6 +417,21 @@ describe('收藏编辑器', () => {
     expect(await screen.findByText(/改荐/)).toBeVisible();
   });
 
+  it('模型没接受请求时指向设置，不给无用的重试', async () => {
+    const onEdit = vi.fn().mockRejectedValue(new Error('模型收藏推荐失败，模型没有接受请求，请检查设置'));
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('没能连上模型，请到设置里检查接口地址、密钥和模型名。');
+    expect(screen.getByRole('button', { name: '去设置' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull();
+  });
+
+  it('模型服务暂时不可用时只提示稍后重试', async () => {
+    const onEdit = vi.fn().mockRejectedValue(new Error('模型收藏推荐失败，模型服务暂时不可用'));
+    renderEditor({ ai: ready }, onEdit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('模型服务暂时没有响应，可稍后重试。');
+    expect(screen.getByRole('button', { name: '重试' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '去设置' })).toBeNull();
+  });
   it('提示等待和路过不消耗阅读时间，主动填写后不再自动关闭', async () => {
     vi.useFakeTimers();
     try {

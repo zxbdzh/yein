@@ -26,6 +26,17 @@ function showsTarget(saved: SavedBookmark): boolean {
   return document.referrer !== saved.url;
 }
 
+// 模型回复无效时不该让人去查设置；连不上或被拒绝时重试也没用，要指向设置。
+function describeFailure(reason: string): { text: string; settings: boolean } {
+  if (reason.includes('模型没有接受请求') || reason === '模型地址无效' || reason === '模型参数无效') {
+    return { text: '没能连上模型，请到设置里检查接口地址、密钥和模型名。', settings: true };
+  }
+  if (reason.includes('模型服务暂时不可用')) return { text: '模型服务暂时没有响应，可稍后重试。', settings: false };
+  if (reason.startsWith('模型收藏推荐失败')) return { text: '暂时没收到有效的建议，可稍后重试。', settings: false };
+  if (reason === '模型请求超时') return { text: '模型响应超时，可稍后重试。', settings: false };
+  return { text: reason, settings: false };
+}
+
 interface Turn {
   question: string;
   reply: string;
@@ -58,6 +69,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   const editing = draft !== undefined;
   const ai = current.ai;
   const canAsk = ai?.status === 'ready' && !!ai.session;
+  const problem = failure && { ...describeFailure(failure.reason), question: failure.question };
   const fromAI = canAsk && !!ai.reply;
   const originalParent = useRef(saved.parentId);
   const moved = current.parentId !== originalParent.current;
@@ -299,15 +311,19 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
 
           {!moved && ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
 
-          {canAsk && failure && (
+          {canAsk && problem && (
             <p className="se-error" role="alert">
               <CircleAlert {...icon} />
-              {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没收到有效的建议，可稍后重试。'
-                : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
-              <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
-                <RotateCcw {...icon} />
-                重试
-              </button>
+              {problem.text}
+              {problem.settings
+                ? <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
+                  <Settings {...icon} />
+                  去设置
+                </button>
+                : <button type="button" className="se-btn" onClick={() => void ask(problem.question)}>
+                  <RotateCcw {...icon} />
+                  重试
+                </button>}
             </p>
           )}
 
