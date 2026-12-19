@@ -56,11 +56,13 @@ export async function readBookmarks(cached?: ReadonlyMap<string, string>): Promi
     const note = [item?.note, ...(Array.isArray(item?.tags) ? item.tags : [])]
       .filter(word => typeof word === 'string' && word).join(' · ');
     const summary = typeof item?.summary === 'string' ? item.summary : '';
-    const purpose = purposes.get(savedPurposeKey(node.id, node.url!)) || summary;
+    const saved = purposes.get(savedPurposeKey(node.id, node.url!));
+    const purpose = saved || summary;
     return {
       url: node.url!, title: node.title || node.url!, bookmarked: true, history: false,
       ...(summary ? { description: summary } : {}),
       ...(purpose ? { purpose } : {}),
+      ...(saved ? { hasSavedPurpose: true } : {}),
       ...(note ? { note } : {})
     };
   });

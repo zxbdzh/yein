@@ -12,6 +12,8 @@ export interface RecallPage {
   visitCount?: number;
   description?: string;
   purpose?: string;
+  /** 旧版简介也参与用途匹配，只有手写记录才显示编辑标记。 */
+  hasSavedPurpose?: boolean;
   referrer?: string;
   note?: string;
   otherTitles?: string[];

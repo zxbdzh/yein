@@ -33,6 +33,8 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
       otherTitles.delete(title);
       merged.set(page.url, {
         ...previous, ...page, title, otherTitles: [...otherTitles],
+        // 同址旧书签可能只有自动简介，不能让它覆盖手写用途却沿用手写标记。
+        ...(previous.hasSavedPurpose && !page.hasSavedPurpose ? { purpose: previous.purpose } : {}),
         bookmarked: previous.bookmarked || page.bookmarked,
         history: previous.history || page.history,
         lastSeen: Math.max(previous.lastSeen ?? 0, page.lastSeen ?? 0) || undefined

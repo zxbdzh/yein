@@ -23,6 +23,9 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
     input: {}, idempotencyKey: 'task', createdAt: 1, updatedAt: 1
   } as const;
   await previous.bookmarkMetadata.put({ ...metadata, tags: [] });
+  // 同网址的第二条旧书签不应把第一条的手写用途替换成自动简介。
+  const duplicate = { ...node, id: '43' };
+  await previous.bookmarkMetadata.put({ ...metadata, bookmarkId: duplicate.id, note: '', tags: [] });
   await previous.tasks.put(task);
   previous.close();
   const local = { 'siftmark.settings.appearance.v1': { theme: 'dark' } };
@@ -33,7 +36,7 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
     windows: { getCurrent: async () => ({ id: 1 }), onFocusChanged: event },
     bookmarks: {
       get: async () => [node],
-      getTree: async () => [{ id: '0', title: '', children: [{ id: '1', title: '', children: [node] }] }],
+      getTree: async () => [{ id: '0', title: '', children: [{ id: '1', title: '', children: [node, duplicate] }] }],
       onCreated: event, onChanged: event, onRemoved: event, onMoved: event
     },
     storage: { local: { get: async () => local, set: async (patch: object) => Object.assign(local, patch) } }
@@ -51,7 +54,9 @@ it('reads legacy notes without upgrading or running the old queue, then reopens 
     await clearSummaries();
     expect(await privateValues.get('page:' + node.url)).toBeUndefined();
     await vi.waitFor(() => {
-      expect(state && search(state, '本机排版校对稿', 'all')[0]?.url).toBe(node.url);
+      expect(state && search(state, '本机排版校对稿', 'all')[0]).toMatchObject({
+        url: node.url, purpose: '本机排版校对稿', hasSavedPurpose: true, description: '排版工具'
+      });
       expect(state && search(state, '书籍校订', 'all')[0]?.url).toBe(node.url);
     });
     await privateValues.put({ [node.url]: '私有网页简述' }, 'page:' + node.url);
