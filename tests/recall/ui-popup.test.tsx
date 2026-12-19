@@ -51,7 +51,8 @@ const pages: RecallPage[] = [
     tabId: 11,
     windowId: 1,
     lastSeen: now,
-    purpose: '在线抠图'
+    purpose: '在线抠图',
+    hasSavedPurpose: true
   },
   {
     url: 'https://github.com/danielgatis/rembg',
@@ -120,6 +121,7 @@ describe('2.0 搜索弹窗', () => {
 
   it('能进入设置，选字或移动插入点时保留方向键', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }));
     fireEvent.click(screen.getByRole('button', { name: '设置' }));
     expect(client.openSettings).toHaveBeenCalledOnce();
     const input = screen.getByRole<HTMLInputElement>('textbox', { name: '搜索' });
@@ -137,6 +139,68 @@ describe('2.0 搜索弹窗', () => {
     Object.defineProperty(composing, 'isComposing', { value: true });
     fireEvent(input, composing);
     expect(client.openPage).not.toHaveBeenCalled();
+  });
+
+  it('换行收起旧详情；指针路过不会劫持回车，点击仍打开指向行', () => {
+    vi.mocked(client.search).mockReturnValue(pages);
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.queryByText('来源')).not.toBeInTheDocument();
+    const first = screen.getByText(pages[0]!.title);
+    fireEvent.mouseMove(first);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenLastCalledWith(pages[1], false);
+    fireEvent.click(first);
+    expect(client.openPage).toHaveBeenLastCalledWith(pages[0], false);
+  });
+
+  it('相似网页优先展示手写用途和区分线索；结果充足时补搜收入更多', () => {
+    vi.mocked(client.search).mockReturnValue([
+      ...pages, { ...pages[1]!, title: '抠图', url: 'https://a.test', description: '给头像换白底' }
+    ]);
+    vi.mocked(client.expandLocal).mockReturnValue(['去背景']);
+    render(<App />);
+    const input = screen.getByRole('textbox', { name: '搜索' });
+    fireEvent.change(input, { target: { value: '抠图' } });
+    expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual([
+      expect.stringContaining('在线抠图'), expect.stringContaining('离线批量去背景'), expect.stringContaining('给头像换白底')
+    ]);
+    expect(screen.queryByText('换个说法搜')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }));
+    expect(screen.getByText('换个说法搜')).toBeVisible();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveValue('抠图');
+    expect(screen.queryByText('换个说法搜')).not.toBeInTheDocument();
+  });
+
+  it('旧版重复简介不冒充手写用途，优先给出命中的区分线索', () => {
+    const summary = '移除图片背景';
+    const legacy = { ...pages[1]!, description: summary, purpose: summary };
+    vi.mocked(client.search).mockReturnValue([
+      { ...pages[0]!, purpose: summary },
+      { ...legacy, note: '教程。离线批量处理' },
+      { ...legacy, url: 'https://other.test/', title: '在线工具' }
+    ]);
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('搜索'), { target: { value: '批量' } });
+    expect(screen.getAllByLabelText('手写用途')).toHaveLength(1);
+    expect(screen.getAllByText(summary)).toHaveLength(1);
+    expect(screen.getByText('批量', { selector: 'mark' })).toBeVisible();
+  });
+
+  it('继续搜索不丢未保存用途，也不重复打开收藏', async () => {
+    vi.mocked(saveClient.currentTarget).mockResolvedValue(activeTab);
+    vi.mocked(saveClient.pendingSave).mockResolvedValue(saved);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '补用途' }));
+    fireEvent.change(screen.getByLabelText('用途'), { target: { value: '换白底' } });
+    fireEvent.change(screen.getByLabelText('搜索'), { target: { value: '修图' } });
+    expect(screen.queryByRole('textbox', { name: '用途' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /继续整理/ }));
+    expect(screen.getByLabelText('用途')).toHaveValue('换白底');
+    expect(saveClient.pendingSave).toHaveBeenCalledOnce();
   });
 
   it('方向键展开和收起当前行', () => {
@@ -158,6 +222,18 @@ describe('2.0 搜索弹窗', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.getByText('最近切换过的标签')).toBeVisible();
     expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '', 'all', []);
+  });
+
+  it('空结果时不提示不可用的选择、详情和新开操作', () => {
+    vi.mocked(client.search).mockReturnValue([]);
+    render(<App />);
+    const input = screen.getByLabelText('搜索');
+    fireEvent.change(input, { target: { value: '没见过的词' } });
+    expect(screen.queryByText('新开')).toBeNull();
+    expect(screen.queryByText('详情')).toBeNull();
+    expect(screen.getByText('Esc')).toBeVisible();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).not.toHaveBeenCalled();
   });
 
   it('本机换词可以撤销', () => {
@@ -228,6 +304,7 @@ describe('2.0 搜索弹窗', () => {
     const input = screen.getByRole('textbox', { name: '搜索' });
     fireEvent.change(input, { target: { value: '抠图' } });
 
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }));
     fireEvent.click(screen.getByRole('button', { name: '也搜浏览历史' }));
     await screen.findByText('未获得历史授权，仍可搜书签和标签页');
     expect(client.setHistory).toHaveBeenCalledWith(true);
@@ -342,6 +419,7 @@ describe('2.0 搜索弹窗', () => {
     const search = screen.getByRole('textbox', { name: '搜索' });
     fireEvent.change(search, { target: { value: '抠图' } });
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /继续整理/ }));
 
     fireEvent.click(screen.getByRole('button', { name: '补用途' }));
     const purpose = screen.getByRole('textbox', { name: '用途' });

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { pagePurpose } from '../../../src/recall/search';
-import type { KeyboardEvent, MouseEvent, UIEvent } from 'react';
+import type { KeyboardEvent, UIEvent } from 'react';
+import { AppWindow, Bookmark, ChevronDown, Clock3, CornerDownLeft, Ellipsis, History, Pencil, Search, Settings, Sparkles, X } from 'lucide-react';
 import {
   expandLocal,
   expandModel,
@@ -11,7 +12,7 @@ import {
   setHistory,
   watchPopup
 } from '../../../src/recall/client';
-import type { PopupState, TimeRange } from '../../../src/recall/types';
+import type { PopupState, RecallPage, TimeRange } from '../../../src/recall/types';
 import { currentTarget, editBookmark, pendingSave, saveCurrent } from '../../../src/recall/save-client';
 import type { SaveTarget } from '../../../src/recall/save-client';
 import type { SaveChange, SavedBookmark } from '../../../src/recall/save-types';
@@ -24,47 +25,16 @@ const RANGES: [TimeRange, string][] = [
   ['earlier', '更早']
 ];
 
-// 折叠时主行高 56px，首尾用留白保留滚动条长度。跳到末行也只挂载相邻的结果。
-const ROW_HEIGHT = 56;
+// 折叠行高与样式一致，滚动定位只依赖主行高度。
+const ROW_HEIGHT = 54;
 const PAGE_SIZE = 40;
 const OVERSCAN = 12;
 
-const ICONS = {
-  search: (
-    <>
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M16 16l4.5 4.5" />
-    </>
-  ),
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.2" />
-      <path d="M12 7.6V12l3 2" />
-    </>
-  ),
-  chev: <path d="M7 10l5 5 5-5" />,
-  win: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <path d="M3 9h18" />
-    </>
-  )
-};
-
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
-
-function Icon({ name }: { name: keyof typeof ICONS }) {
-  return (
-    <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-      {ICONS[name]}
-    </svg>
-  );
-}
-
 function domainOf(url: string): string {
   try {
     const parsed = new URL(url);
-    return parsed.hostname + (parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/$/, ''));
+    return parsed.hostname;
   } catch {
     return url;
   }
@@ -110,7 +80,8 @@ function shortTime(time?: number): string {
   if (!time || !Number.isFinite(time)) return '';
   const value = new Date(time);
   const days = daysAgo(time);
-  if (days <= 0 || days === 1) return clock(value);
+  if (days <= 0) return clock(value);
+  if (days === 1) return '昨天';
   if (days < 7) return `周${WEEKDAYS[value.getDay()]}`;
   return `${value.getMonth() + 1}月${value.getDate()}日`;
 }
@@ -149,6 +120,20 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
   );
 }
 
+// 只在绘制的结果里比较原文，避免每次按方向键都分析整座书签库。
+function cluesFor(rows: RecallPage[], words: string[]) {
+  const candidates = rows.map(page => {
+    const notes = [page.note, page.description, ...(page.otherTitles ?? [])]
+      .flatMap(value => value?.split(/[。！？；\n]/u) ?? []).map(s => s.trim()).filter(s => s && s !== page.title);
+    const hit = (s: string) => words.some(w => s.toLowerCase().includes(w.toLowerCase()));
+    const purpose = pagePurpose(page);
+    return [...notes.filter(hit), ...notes, ...(purpose ? [purpose] : [])];
+  });
+  const counts = new Map<string, number>();
+  for (const list of candidates) for (const s of new Set(list)) counts.set(s, (counts.get(s) ?? 0) + 1);
+  return rows.map((page, i) => page.hasSavedPurpose ? page.purpose : candidates[i]?.find(s => counts.get(s) === 1));
+}
+
 export default function App() {
   const [state, setState] = useState<PopupState>();
   const [query, setQuery] = useState('');
@@ -165,6 +150,10 @@ export default function App() {
   const [target, setTarget] = useState<SaveTarget>();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<SavedBookmark>();
+  const [folded, setFolded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [closing, setClosing] = useState<string>();
+  const menuRef = useRef<HTMLDivElement>(null);
   const checkedPending = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -193,6 +182,19 @@ export default function App() {
       });
   }, []);
 
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [menu]);
+
   const bookmarked = !!target && !!state?.pages.some((page) => page.url === target.url && page.bookmarked);
 
   async function savePage() {
@@ -200,6 +202,7 @@ export default function App() {
     setSaving(true);
     try {
       setSaved(await saveCurrent(target));
+      setFolded(false);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : '无法收藏这个网页');
     } finally {
@@ -229,12 +232,14 @@ export default function App() {
   const anchored = anchor ? pages.findIndex((page) => page.url === anchor) : -1;
   const active = !pages.length ? 0 : anchored >= 0 ? anchored : Math.min(selected, pages.length - 1);
   const first = Math.max(0, Math.min(start, pages.length - PAGE_SIZE));
-  const shown = pages.slice(first, first + PAGE_SIZE);
+  const shown = useMemo(() => pages.slice(first, first + PAGE_SIZE), [pages, first]);
   const words = useMemo(
-    () => [text, ...(localTerms ?? []), ...(modelTerms ?? [])].filter(Boolean),
+    () => [text, ...text.split(/\s+/), ...(localTerms ?? []), ...(modelTerms ?? [])].filter(Boolean),
     [text, localTerms, modelTerms]
   );
-
+  const clues = useMemo(() => cluesFor(shown, words), [shown, words]);
+  const current = pages[active];
+  const inline = pages.length <= 2;
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body || (!byKeyboard.current && !anchor)) return;
@@ -249,11 +254,15 @@ export default function App() {
   }, [active, anchor, expanded]);
 
   function select(index: number) {
+    setClosing(undefined);
+    setExpanded(undefined);
     setSelected(index);
     setAnchor(pages[index]?.url);
   }
 
   function resetSelection() {
+    setClosing(undefined);
+    setExpanded(undefined);
     byKeyboard.current = false;
     setSelected(0);
     setAnchor(undefined);
@@ -263,13 +272,14 @@ export default function App() {
 
   // 改词或清空都会作废在途的模型请求，迟到的响应不再写入结果。
   function reset(next: string) {
+    setMenu(false);
+    if (saved && next.trim()) setFolded(true);
     setQuery(next);
     setLocalTerms(undefined);
     setModelTerms(undefined);
     setModelConfirm(false);
     setModelBusy(false);
     resetSelection();
-    setExpanded(undefined);
     setNotice('');
     if (!next.trim()) setRange('all');
     modelRun.current += 1;
@@ -292,8 +302,14 @@ export default function App() {
     const page = pages[index];
     if (!page) return;
     select(index);
-    // 一次只展开一行。
-    setExpanded(expanded === page.url ? undefined : page.url);
+    if (expanded === page.url) collapse();
+    else setExpanded(page.url);
+  }
+
+  function collapse() {
+    // 退场内容不再参与交互；换行或重新展开可立即打断。
+    if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) setClosing(expanded);
+    setExpanded(undefined);
   }
 
   function toggleLocal() {
@@ -339,7 +355,7 @@ export default function App() {
       if (run !== modelRun.current) return;
       // Chromium 撤销全部网站访问时也可能一并收回模型站点，不能在后台自动申请。
       setNotice(error instanceof DOMException && error.name === 'NotAllowedError'
-        ? '未发送搜索词，请到设置重新保存模型并授权'
+        ? '模型网站授权失效，未应用补搜词。请到设置重新保存模型并授权'
         : '模型补搜失败，原有结果保留');
     } finally {
       if (run === modelRun.current) setModelBusy(false);
@@ -368,9 +384,16 @@ export default function App() {
     if ((event.target as HTMLElement).closest('.se')) return;
     // 输入法组字中的按键归输入法，避免误开或误清空。
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape' && (menu || modelConfirm || modelBusy)) {
+      event.preventDefault();
+      if (menu) setMenu(false);
+      else cancelModel();
+      inputRef.current?.focus();
+      return;
+    }
     const target = event.target as HTMLElement;
     const tag = target.tagName;
-    if (tag === 'SELECT') return;
+    if (tag === 'SELECT' || (tag === 'BUTTON' && !target.classList.contains('exp'))) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
         activate(active, true);
@@ -378,15 +401,12 @@ export default function App() {
       }
       return;
     }
-    const isExpandButton = tag === 'BUTTON' && target.classList.contains('exp');
-    if (tag === 'BUTTON' && !isExpandButton) return;
     const input = inputRef.current;
     const inInput = target === input;
     // 光标在词中或正在选字时，方向键留给输入框编辑。
     const atEnd =
       !!input && inInput && input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
     const atStart = !!input && inInput && input.selectionStart === 0 && input.selectionEnd === 0;
-    const current = pages[active];
     if (inInput && !atStart && !atEnd && event.key.startsWith('Arrow')) return;
     if (event.key === 'ArrowDown') {
       move(1);
@@ -395,10 +415,15 @@ export default function App() {
       move(-1);
       event.preventDefault();
     } else if (event.key === 'ArrowRight' && (!inInput || atEnd)) {
-      if (current) setExpanded(current.url);
+      setClosing(undefined);
+      if (current) {
+        byKeyboard.current = true;
+        setAnchor(current.url);
+        setExpanded(current.url);
+      }
       event.preventDefault();
     } else if (event.key === 'ArrowLeft' && (!inInput || atStart || atEnd) && current && expanded === current.url) {
-      setExpanded(undefined);
+      collapse();
       event.preventDefault();
     } else if (event.key === 'Enter' && tag !== 'BUTTON') {
       activate(active);
@@ -409,17 +434,6 @@ export default function App() {
       inputRef.current?.focus();
     }
   }
-
-  function onRowClick(index: number, event: MouseEvent<HTMLDivElement>) {
-    activate(index, event.ctrlKey || event.metaKey);
-  }
-
-  function onRowHover(index: number) {
-    if (index === active || document.activeElement?.classList.contains('exp')) return;
-    byKeyboard.current = false;
-    select(index);
-  }
-
   function onScroll(event: UIEvent<HTMLDivElement>) {
     const element = event.currentTarget;
     const top = Math.floor(element.scrollTop / ROW_HEIGHT);
@@ -428,11 +442,25 @@ export default function App() {
     }
   }
 
+  const localAction = text && suggestions.length > 0 && (
+    <button type="button" className="chip" onClick={toggleLocal}>{localTerms ? '撤销换词' : '换个说法搜'}</button>
+  );
+  const modelAction = text && state?.modelConfigured && !modelConfirm && !modelBusy && (
+    <button type="button" className="chip" onClick={toggleModel}>
+      <Sparkles aria-hidden="true" />{modelTerms ? '撤销模型换词' : '用模型补搜'}
+    </button>
+  );
+  const historyAction = state && (
+    <button type="button" className="chip" onClick={() => void toggleHistory()}>
+      <History aria-hidden="true" />{state.historyEnabled ? '收回历史授权' : '也搜浏览历史'}
+    </button>
+  );
+
   return (
     <section className="popup" role="dialog" aria-label="Siftmark 搜索" onKeyDown={onKeyDown}>
       <header className="hd">
         <div className="field">
-          <Icon name="search" />
+          <Search aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
@@ -442,17 +470,20 @@ export default function App() {
             autoComplete="off"
             spellCheck={false}
             aria-label="搜索"
+            aria-describedby="scope"
             onChange={(event) => reset(event.target.value)}
           />
+          {text && <button type="button" aria-label="清空搜索" onClick={() => { reset(''); inputRef.current?.focus(); }}><X /></button>}
           {text && (
             <label className="range">
-              <Icon name="clock" />
+              <Clock3 aria-hidden="true" />
               <select
                 aria-label="时间范围"
                 value={range}
                 onChange={(event) => {
                   setRange(event.target.value as TimeRange);
                   resetSelection();
+                  inputRef.current?.focus();
                 }}
               >
                 {RANGES.map(([value, label]) => (
@@ -461,7 +492,7 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <Icon name="chev" />
+              <ChevronDown aria-hidden="true" />
             </label>
           )}
           {!text && target && target.url !== saved?.url && (
@@ -472,77 +503,53 @@ export default function App() {
               disabled={saving}
               onClick={() => void savePage()}
             >
+              <Bookmark aria-hidden="true" fill={bookmarked ? 'currentColor' : 'none'} />
               {bookmarked ? '已收藏' : '收藏此页'}
             </button>
           )}
+          <div className="tools" ref={menuRef}>
+            <button type="button" aria-label="更多操作" aria-expanded={menu} onClick={() => setMenu(!menu)}><Ellipsis /></button>
+            {menu && (
+              <div className="menu" role="group" aria-label="搜索操作" onClick={() => setMenu(false)}>
+                {!inline && !localTerms && localAction}
+                {!inline && !modelTerms && modelAction}
+                {(text || state?.historyEnabled) && historyAction}
+                <button type="button" className="chip" onClick={() => void openSettings().catch(() => setNotice('无法打开设置'))}>
+                  <Settings aria-hidden="true" />设置
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       <div className="sub">
-        <span>
-          {!state
-            ? '正在读取标签和书签…'
-            : !text
-              ? <><span>最近切换过的标签</span>{!state.historyEnabled && ' · 搜书签和标签页'}</>
-              : pages.length
-                ? <>
-                    <b>{pages.length}</b> 个网页
-                  </>
-                : '没有匹配的网页'}
-          {state && text && !state.historyEnabled && !localTerms && !modelTerms && ' · 仅书签和标签页'}
+        <span id="scope" role="status">
+          {!state ? '正在读取标签和书签…' : <>
+            {!text ? <span>最近切换过的标签</span> : <b>{pages.length} 个网页</b>}
+            <span className="scope">{state.historyEnabled ? '书签、标签页和历史' : '仅书签和标签页'}</span>
+          </>}
           {state?.historyLoading && ' · 正在读取浏览历史…'}
-          {state?.warning && ` · ${state.warning}`}
+          {state?.warning && ' · ' + state.warning}
         </span>
-        <span className="ops">
-          {text && suggestions.length > 0 && (
-            <span className="syn">
-              {localTerms && <span className="terms" title={localTerms.join('、')}>已加搜 {localTerms.join('、')}</span>}
-              <button type="button" className="chip" onClick={toggleLocal}>
-                {localTerms ? '撤销换词' : '换个说法搜'}
-              </button>
-            </span>
-          )}
-          {text && state?.modelConfigured && (
-            <span className="syn">
-              {modelTerms && '模型换词已应用'}
-              {modelBusy && '正在补搜…'}
-              {modelConfirm && !modelBusy && '会把本次搜索词原文发给已配置的模型'}
-              {modelBusy ? (
-                <button type="button" className="chip" onClick={cancelModel}>
-                  取消
-                </button>
-              ) : modelConfirm ? (
-                <>
-                  <button type="button" className="chip" onClick={() => void runModel()}>
-                    发送
-                  </button>
-                  <button type="button" className="chip" onClick={cancelModel}>
-                    取消
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="chip" onClick={toggleModel}>
-                  {modelTerms ? '撤销模型换词' : '用模型补搜'}
-                </button>
-              )}
-            </span>
-          )}
-          {state && (
-            <span className="syn">
-              {state.historyEnabled && '已含浏览历史'}
-              <button type="button" className="chip" onClick={() => void toggleHistory()}>
-                {state.historyEnabled ? '收回' : '也搜浏览历史'}
-              </button>
-            </span>
-          )}
-          <button type="button" className="chip" onClick={() => void openSettings().catch(() => setNotice('无法打开设置'))}>
-            设置
-          </button>
-        </span>
+        {!text && !state?.historyEnabled && historyAction}
+        {!modelConfirm && !modelBusy && <span className="ops">
+          {localTerms && <span className="terms" title={localTerms.join('、')}>已加搜 {localTerms.join('、')}</span>}
+          {(inline || localTerms) && localAction}
+          {(inline || modelTerms) && modelAction}
+        </span>}
       </div>
+      {(modelConfirm || modelBusy) && <div className="ask" role="status">
+        <Sparkles aria-hidden="true" />{modelBusy ? '正在补搜…' : '会把本次搜索词原文发给已配置的模型'}
+        {!modelBusy && <button type="button" className="chip" onClick={() => void runModel()}>发送</button>}
+        <button type="button" className="chip" onClick={cancelModel}>取消</button>
+      </div>}
 
+      {saved && folded && <button type="button" className="resume" onClick={() => setFolded(false)}>
+        <Bookmark aria-hidden="true" />已收藏 · 继续整理 <ChevronDown aria-hidden="true" />
+      </button>}
       {saved && (
-        <div className="save-slot">
+        <div className="save-slot" hidden={folded}>
           <SaveEditor
             key={saved.ai?.session ?? saved.id}
             saved={saved}
@@ -563,7 +570,7 @@ export default function App() {
           }}>
             {shown.map((page, offset) => {
               const index = first + offset;
-              const purpose = pagePurpose(page);
+              const clue = clues[offset];
               const isOpen = expanded === page.url;
               const sources = [
                 page.tabId !== undefined && '已开标签',
@@ -573,6 +580,9 @@ export default function App() {
                 .filter(Boolean)
                 .join(' · ');
               const details: [string, string | undefined][] = [
+                ['标题', page.title],
+                ['网址', page.url],
+                ['用途', page.hasSavedPurpose || page.purpose !== page.description ? page.purpose : undefined],
                 ['简介', page.description],
                 ['其他标题', page.otherTitles?.join(' · ')],
                 ['书签说明', page.note],
@@ -588,50 +598,34 @@ export default function App() {
                   aria-setsize={pages.length}
                   className={`row${index === active ? ' is-active' : ''}${isOpen ? ' is-open' : ''}`}
                 >
-                  <div
-                    className="main"
-                    onClick={(event) => onRowClick(index, event)}
-                    onMouseMove={() => onRowHover(index)}
-                  >
+                  <button type="button" className="main" aria-current={index === active ? 'true' : undefined}
+                    onClick={event => activate(index, event.ctrlKey || event.metaKey)}>
                     <Favicon url={page.url} />
                     <span className="tx">
-                      <span className="ttl">
-                        <Highlight text={page.title} words={words} />
-                      </span>
+                      <span className="ttl" title={page.title}><Highlight text={page.title} words={words} /></span>
                       <span className="meta">
-                        <span className="dom">{domainOf(page.url)}</span>
-                        {purpose && (
-                          <>
-                            <i className="sep">·</i>
-                            <Highlight text={purpose} words={words} />
-                          </>
-                        )}
+                        {clue && <span className="clue" title={clue}>
+                          {page.hasSavedPurpose && <Pencil aria-label="手写用途" />}<span><Highlight text={clue} words={words} /></span>
+                        </span>}
+                        <span className="dom" title={page.url}>{domainOf(page.url)}</span>
                       </span>
                     </span>
                     <span className="side">
-                      {shortTime(page.lastSeen) && <span className="time">{shortTime(page.lastSeen)}</span>}
-                      {page.tabId !== undefined && (
-                        <span className="open">
-                          <Icon name="win" />
-                          已打开
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="exp"
-                        aria-expanded={isOpen}
-                        aria-label={isOpen ? '收起详情' : '展开详情'}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleExpand(index);
-                        }}
-                      >
-                        <Icon name="chev" />
-                      </button>
+                      {page.tabId !== undefined ? <span className="open"><AppWindow aria-hidden="true" />已打开</span>
+                        : page.bookmarked ? <Bookmark aria-label="书签" /> : state?.historyEnabled && page.history ? <History aria-label="浏览历史" /> : null}
+                      {shortTime(page.lastSeen) && <span className="time" title={longTime(page.lastSeen)}>{shortTime(page.lastSeen)}</span>}
                     </span>
-                  </div>
-                  {isOpen && (
-                    <div className="more">
+                  </button>
+                  <button type="button" className="exp" aria-expanded={isOpen}
+                    aria-label={isOpen ? '收起详情' : '展开详情'} onClick={() => toggleExpand(index)}>
+                    <ChevronDown aria-hidden="true" />
+                  </button>
+                  {(isOpen || closing === page.url) && (
+                    <div className="more" aria-hidden={!isOpen} onAnimationEnd={event => {
+                      if (!isOpen) setClosing(undefined);
+                      else if (byKeyboard.current) event.currentTarget.closest('li')?.scrollIntoView?.({ block: 'nearest' });
+                    }}>
+                      <div>
                       <dl>
                         {details.map(([label, value]) =>
                           value ? (
@@ -642,6 +636,7 @@ export default function App() {
                           ) : null
                         )}
                       </dl>
+                      </div>
                     </div>
                   )}
                 </li>
@@ -653,7 +648,7 @@ export default function App() {
             {text ? (
               <>
                 <p className="e1">没找到「{text}」</p>
-                <p className="e2">试试网站名、用途或记得的几个字</p>
+                <p className="e2">{range === 'all' ? '试试网站名、用途或记得的几个字' : '试试把时间换成「全部时间」'}</p>
               </>
             ) : (
               <>
@@ -673,29 +668,16 @@ export default function App() {
 
       <footer className="ft">
         <div className="keys">
-          <span className="wm" aria-label="Siftmark">
-            <span className="mark">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                <path d="M15.6 6.4c-1-.8-2.3-1.2-3.8-1.2-2.6 0-4.5 1.3-4.5 3.3 0 4.5 8.4 2.2 8.4 6.9 0 2-1.9 3.5-4.6 3.5-1.8 0-3.4-.6-4.6-1.6" />
-              </svg>
-            </span>
-          </span>
-          <span>
-            <kbd>↑↓</kbd>选择
-          </span>
-          <span>
-            <kbd>→</kbd>展开<kbd>←</kbd>收起
-          </span>
-          <span>
-            <kbd>↵</kbd>打开
-          </span>
-          <span>
-            <kbd>Ctrl+↵</kbd>新开
-          </span>
-          <span>
-            <kbd>esc</kbd>清空
-          </span>
+          <img src="/icons/siftmark-32.png" alt="SiftMark" width="18" height="18" />
+          {current && <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>}
+          {current && <span>{expanded ? <><kbd>←</kbd>收起</> : <><kbd>→</kbd>详情</>}</span>}
+          {text && <span><kbd>Esc</kbd>清空</span>}
+          {current && <span className="new-tab"><kbd>Ctrl</kbd><kbd>↵</kbd>新开</span>}
         </div>
+        {text && current && <button className="go" type="button" onClick={() => activate(active)}>
+          {current.tabId !== undefined ? '切回标签' : '打开网页'}
+          <CornerDownLeft aria-hidden="true" />
+        </button>}
         {!text && state && (
           <span className="sum">
             {state.shortcut ? (
