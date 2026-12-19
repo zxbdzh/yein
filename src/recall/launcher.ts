@@ -4,13 +4,18 @@ import { showLauncher } from './launcher-frame';
 const pending = new Map<number, { url: string; token: string }>();
 export const launcherKey = (tabId: number) => `launcher:${tabId}`;
 
+
 // 只给当前用户手势创建的那一个扩展文档放行，网页自行嵌入的空壳不能读取搜索来源。
 function claim(token: string, sender: chrome.runtime.MessageSender, respond: (ok: boolean) => void) {
   const tab = sender.tab;
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('launcher.html')
-    || !sender.documentId || !sender.frameId || !tab?.active || tab.incognito || tab.pendingUrl || tab.id === undefined) return false;
+    || !sender.documentId || !sender.frameId || !tab?.active || tab.incognito || tab.pendingUrl || tab.id === undefined) {
+    return false;
+  }
   const attempt = pending.get(tab.id);
-  if (!attempt || attempt.token !== token || attempt.url !== tab.url) return false;
+  if (!attempt || attempt.token !== token || attempt.url !== tab.url) {
+    return false;
+  }
   pending.delete(tab.id);
   // Service Worker 可能休眠；后续收藏操作按文档 ID 复核，不依赖内存中的临时手势。
   void chrome.storage.session.set({ [launcherKey(tab.id)]: sender.documentId }).then(() => respond(true), () => respond(false));

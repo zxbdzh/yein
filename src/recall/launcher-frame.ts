@@ -1,38 +1,42 @@
 // Chrome 在当前网页的隔离环境中序列化执行此函数，不能闭包引用扩展模块。
 export function showLauncher(url: string, frameUrl: string, token: string): Promise<boolean> {
-  const scope = window as Window & { closePageCue?: () => void };
+  const scope = window as Window & { closePageCue?: () => void; pageCueTriggeredAt?: number };
   if (document.URL !== url || document.hidden) return Promise.resolve(true);
+  const now = Date.now();
   if (scope.closePageCue) {
+    // 按住快捷键会重复触发：刚开或刚按过就忽略，间隔够长才收起；收起后随时可再开。
+    if (now - (scope.pageCueTriggeredAt ?? 0) < 1000) { scope.pageCueTriggeredAt = now; return Promise.resolve(true); }
     scope.closePageCue();
     return Promise.resolve(true);
   }
+  scope.pageCueTriggeredAt = now;
   return new Promise(resolve => {
     const host = document.createElement('div');
-    const dialog = document.createElement('dialog');
     const frame = document.createElement('iframe');
     const { port1, port2 } = new MessageChannel();
     const timer = setTimeout(() => close(false), 2500);
     const cleanup = () => close(true);
     const hide = () => { if (document.hidden) cleanup(); };
+    const onPageHide = () => cleanup();
+    // 没有原生模态层：焦点被 Tab 键带出面板时拉回内嵌页。
+    const keepFocus = (event: FocusEvent) => { if (!event.composedPath().includes(host)) frame.focus({ preventScroll: true }); };
     function close(handled: boolean) {
       clearTimeout(timer);
       port1.close();
       document.removeEventListener('visibilitychange', hide);
-      window.removeEventListener('pagehide', cleanup);
-      dialog.close();
+      window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('focusin', keepFocus);
       host.remove();
       delete scope.closePageCue;
       resolve(handled);
     }
-    scope.closePageCue = cleanup;
-    window.addEventListener('pagehide', cleanup);
+    scope.closePageCue = () => cleanup();
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', hide);
-    // 原生模态层阻止点击穿透并负责还原焦点。透明边缘也在扩展内，网页拿不到面板尺寸或输入。
-    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;';
-    dialog.style.cssText = 'padding:0;border:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:transparent;pointer-events:auto;overflow:hidden;';
-    dialog.addEventListener('cancel', cleanup);
+    // Ego 窗口里 <dialog> 顶层中的跨源 iframe 不上屏，改用最高层级固定层；尺寸和输入仍只在扩展内。
+    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;';
     frame.title = '页引 · PageCue 搜索';
-    frame.style.cssText = 'display:block;border:0;width:100%;height:100%;color-scheme:normal;';
+    frame.style.cssText = 'display:block;border:0;width:100%;height:100%;color-scheme:normal;background:transparent;';
     frame.src = frameUrl;
     frame.addEventListener('load', () => {
       frame.contentWindow?.postMessage(token, new URL(frameUrl).origin, [port2]);
@@ -41,11 +45,10 @@ export function showLauncher(url: string, frameUrl: string, token: string): Prom
       if (data !== 'ready') return close(data === 'close');
       clearTimeout(timer);
       frame.focus({ preventScroll: true });
+      document.addEventListener('focusin', keepFocus);
       resolve(true);
     };
-    host.attachShadow({ mode: 'closed' }).append(dialog);
-    dialog.append(frame);
+    host.attachShadow({ mode: 'closed' }).append(frame);
     document.documentElement.append(host);
-    dialog.showModal();
   });
 }
