@@ -57,11 +57,21 @@ it('requests only the model origin on save and blocks a revoked or rejected endp
   await saveModel(model);
   expect(permissions.request).toHaveBeenCalledWith({ origins: ['https://text.example.test/*'] });
   await expect(saveModel({ ...model, endpoint: 'https://another.test/chat/completions' })).rejects.toThrow();
-  expect((await getSettings()).model).toEqual(model);
+  permissions.contains.mockResolvedValue(false);
+  expect(await getSettings()).toMatchObject({ model, modelAuthorized: false });
   await expect(expandModel('抠图')).rejects.toThrow();
   expect(fetch).not.toHaveBeenCalled();
   await saveModel({ endpoint: '', model: '', apiKey: '' });
   expect((await getSettings()).model.endpoint).toBe('');
+});
+
+it('模型返回前撤回站点授权，不采用本轮补搜词', async () => {
+  permissions.request.mockResolvedValueOnce(true);
+  await saveModel(model);
+  permissions.contains.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  vi.mocked(fetch).mockResolvedValue(Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: ' ["去背景"] ' } }] }));
+  await expect(expandModel('抠图')).rejects.toMatchObject({ name: 'NotAllowedError' });
+  expect(fetch).toHaveBeenCalledOnce();
 });
 
 it('keeps history separate from page access and retires summaries before reporting revocation', async () => {

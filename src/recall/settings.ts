@@ -46,7 +46,14 @@ export async function getSettings() {
   const [historyEnabled, summary, model] = await Promise.all([
     chrome.permissions.contains(historyAccess), getSummarySettings(), readModel()
   ]);
-  return { historyEnabled, summary, model };
+  // 站点授权可被浏览器单独收回；保存过配置不代表还能发请求。
+  let modelAuthorized = false;
+  if (model.endpoint && model.model) {
+    try {
+      modelAuthorized = await chrome.permissions.contains({ origins: [modelOrigin(model)] });
+    } catch { /* 旧配置无效时仍让用户编辑，不能阻塞其他分区。 */ }
+  }
+  return { historyEnabled, summary, model, modelAuthorized };
 }
 
 export async function setHistory(enabled: boolean): Promise<boolean> {
@@ -114,5 +121,10 @@ export async function expandModel(query: string, signal?: AbortSignal): Promise<
     throw new DOMException('未授权访问模型网站', 'NotAllowedError');
   }
   signal?.throwIfAborted();
-  return requestTerms(settings, query, signal);
+  const terms = await requestTerms(settings, query, signal);
+  // 请求途中可在浏览器里撤回站点授权，旧回复不再应用。
+  if (!await chrome.permissions.contains({ origins: [origin] })) {
+    throw new DOMException('模型网站授权已收回', 'NotAllowedError');
+  }
+  return terms;
 }

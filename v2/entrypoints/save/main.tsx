@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { receipt } from '../../../src/recall/save-client';
 import { SaveEditor } from '../../components/SaveEditor';
-import '../../theme';
+import { watchTheme } from '../../theme';
+
+watchTheme();
 
 async function openEditor(token: string, channel: MessagePort) {
   const saved = await receipt(token);

@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light;
+  --sans: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --bg: #f8fafc;
+  --field: #fff;
+  --fg: #18263c;
+  --fg2: #495a70;
+  --fg3: #596b82;
+  --line: #dfe6ef;
+  --rule: #b8caea;
+  --hover: #f1f4f8;
+  --sel: #eaf2ff;
+  --accent: #2357c9;
+  --accent-ink: #1948ac;
+  --on-accent: #fff;
+  --hit-bg: #dce9ff;
+  --danger: #b42318;
+  --ok: #137451;
+  --ease: cubic-bezier(.19, .76, .23, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151816;
+  --field: #181b1a;
+  --fg: #f0f3ee;
+  --fg2: #c5ccc7;
+  --fg3: #a1aaa6;
+  --line: #343a36;
+  --rule: #55683a;
+  --hover: #242a27;
+  --sel: #2c3622;
+  --accent: #c8f24f;
+  --accent-ink: #d5fa76;
+  --on-accent: #19210c;
+  --hit-bg: #36432a;
+  --danger: #ff9c8f;
+  --ok: #8cdabd;
+}
+
+/* 三个入口都遵守系统偏好，状态变化不能依赖动效播放完成。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
