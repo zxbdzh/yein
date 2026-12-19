@@ -55,7 +55,10 @@ export async function beginChat(saved: SavedBookmark, tab: Source): Promise<Save
 
 // 只读当前页自身声明的简介。标题能说明用途时不取简介，不读取正文或表单值。
 function pageIntro(url: string, includeDescription: boolean) {
-  if (document.URL !== url || document.querySelector('input[type="password"],[autocomplete="one-time-code"],[autocomplete^="cc-"]')) return null;
+  // 论坛等页面常带着没显示出来的登录框，不能因此当成登录页；只有实际渲染出来的敏感输入框才算。
+  const sensitive = [...document.querySelectorAll('input[type="password"],[autocomplete="one-time-code"],[autocomplete^="cc-"]')]
+    .some(field => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
+  if (document.URL !== url || sensitive) return null;
   if (!includeDescription) return '';
   return document.querySelector<HTMLMetaElement>('meta[name="description"],meta[property="og:description"]')?.content.slice(0, 480) ?? '';
 }
