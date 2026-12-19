@@ -1,5 +1,6 @@
 import type { Library, RecallPage, TimeRange } from './types';
 import { onlineTools, topics, type Topic } from './purposes';
+import { pinyinKeys } from './pinyin';
 
 const topicAliases = topics.flatMap((topic) => topic.aliases.map((alias) => ({ topic, alias })))
   .sort((left, right) => right.alias.length - left.alias.length);
@@ -211,9 +212,16 @@ function matchesQualifier(fields: Field[], aliases: string[]): boolean {
   });
 }
 
+// 输入纯字母时，同时按中文的拼音和首字母找，例如 koutu 或 kt 都能找到「抠图」。
+function pinyinHit(text: string, term: string): boolean {
+  if (!/^[a-z]+$/.test(term)) return false;
+  const { full, initials } = pinyinKeys(text);
+  return full.includes(term) || initials.includes(term);
+}
+
 function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>, typed: boolean): number {
   const weight = (terms: string[], prefix = false) => Math.max(0, ...fields.map((field) => (
-    terms.some((term) => termIndex(field.text, term, prefix) !== -1) ? field.weight : 0
+    terms.some((term) => termIndex(field.text, term, prefix) !== -1 || pinyinHit(field.text, term)) ? field.weight : 0
   )));
   const topicWeights = query.matchedTopics.map(topic => Math.max(0, ...fields.map(field => (
     topic.aliases.some(term => contains(field.text, term)) || hasParts(field.text, topic) ? field.weight : 0

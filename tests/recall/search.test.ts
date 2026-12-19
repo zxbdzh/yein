@@ -23,6 +23,18 @@ describe('recall search', () => {
   });
 
   it.each([
+    ['koutu', '抠图工具'],
+    ['kt', '抠图工具'],
+    ['ktgj', '抠图工具'],
+    ['xitong', '系统架构'],
+    ['xtjg', '系统架构'],
+    ['nvsheng', '女生穿搭']
+  ])('finds %s by pinyin or initials', (query, title) => {
+    const source = page(title);
+    expect(search(library([source, page('配色工具'), page('压缩图片')]), query, 'all')).toEqual([source]);
+  });
+
+  it.each([
     ['抠图', 'danielgatis/rembg', '移除图片背景'],
     ['视频转文字', 'Video Transcription', '转录视频'],
     ['图片压缩', 'Squoosh', '压缩图片'],
