@@ -5,8 +5,10 @@ import '../popup/popup.css';
 import './launcher.css';
 
 // 页面只能加载空壳。收到隔离脚本传来的端口，并经后台核准后才订阅书签与历史。
-async function start(token: string, channel: MessagePort) {
+async function start(token: string, scheme: string, channel: MessagePort) {
   if (!await chrome.runtime.sendMessage({ type: 'open-launcher', token })) return channel.postMessage('denied');
+  // 与宿主页用同一套配色方案，透明 iframe 才不会被 Chromium 补上不透明底色。
+  if (scheme === 'dark' || scheme === 'light') document.documentElement.style.colorScheme = scheme;
   watchTheme();
   const root = document.getElementById('root')!;
   const dismiss = () => channel.postMessage('close');
@@ -30,6 +32,7 @@ async function start(token: string, channel: MessagePort) {
 
 window.addEventListener('message', event => {
   const port = event.ports[0];
-  if (window === parent || event.source !== parent || !port || typeof event.data !== 'string') return;
-  void start(event.data, port).catch(() => port.postMessage('denied'));
+  const data = event.data as { token?: unknown; scheme?: unknown } | null;
+  if (window === parent || event.source !== parent || !port || typeof data?.token !== 'string') return;
+  void start(data.token, typeof data.scheme === 'string' ? data.scheme : '', port).catch(() => port.postMessage('denied'));
 }, { once: true });

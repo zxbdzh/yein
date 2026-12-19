@@ -39,10 +39,14 @@ export function showLauncher(url: string, frameUrl: string, token: string): Prom
     // Ego 窗口里 <dialog> 顶层中的跨源 iframe 不上屏，改用最高层级固定层；尺寸和输入仍只在扩展内。
     host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;';
     frame.title = '页引 · PageCue 搜索';
-    frame.style.cssText = 'display:block;border:0;width:100%;height:100%;color-scheme:normal;background:transparent;';
+    // Chromium 给两端配色方案不同的透明 iframe 补不透明底色，整页会被盖白；两端显式用宿主页正在用的那套方案。
+    const declared = getComputedStyle(document.documentElement).colorScheme;
+    const scheme = !declared || declared === 'normal'
+      ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : declared.split(' ')[0];
+    frame.style.cssText = `display:block;border:0;width:100%;height:100%;color-scheme:${scheme};background:transparent;`;
     frame.src = frameUrl;
     frame.addEventListener('load', () => {
-      frame.contentWindow?.postMessage(token, new URL(frameUrl).origin, [port2]);
+      frame.contentWindow?.postMessage({ token, scheme }, new URL(frameUrl).origin, [port2]);
     }, { once: true });
     port1.onmessage = ({ data }) => {
       if (data !== 'ready') return close(data === 'close');
