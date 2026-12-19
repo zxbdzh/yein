@@ -57,21 +57,22 @@ export async function saveModel(input: ModelSettings): Promise<void> {
   if (next && !await chrome.permissions.request({ origins: [next] })) {
     throw new Error('未获准访问模型所在的网站，原配置已保留。');
   }
-  const previous = await readModel();
   if (next) await privateValues.put(settings, modelKey);
   else await privateValues.delete(modelKey);
+  try {
+    await releaseUnusedModelOrigins();
+  } catch { /* 授权清理失败不能把已保存的配置报告为保存失败。 */ }
+}
 
-  if (previous.endpoint) {
-    let old: string;
-    try {
-      old = modelOrigin(previous);
-    } catch {
-      return;
-    }
-    if (old !== next && !await chrome.permissions.contains(pageAccess)) {
-      await chrome.permissions.remove({ origins: [old] });
-    }
+export async function releaseUnusedModelOrigins(): Promise<void> {
+  const settings = await readModel();
+  let current = '';
+  if (settings.endpoint || settings.model || settings.apiKey) {
+    try { current = modelOrigin(settings); } catch { return; }
   }
+  const { origins = [] } = await chrome.permissions.getAll();
+  const unused = origins.filter(origin => !pageAccess.origins.includes(origin) && origin !== current);
+  if (unused.length) await chrome.permissions.remove({ origins: unused });
 }
 
 export async function modelConfigured(): Promise<boolean> {

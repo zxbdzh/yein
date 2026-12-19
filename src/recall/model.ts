@@ -13,7 +13,7 @@ const folderInstruction = [
 const timeoutMs = 15_000;
 const maxResponseBytes = 32_768;
 
-function endpointFor(settings: ModelSettings): URL {
+export function endpointFor(settings: ModelSettings): URL {
   if (!settings || typeof settings.endpoint !== 'string' || settings.endpoint.length > 2_048
     || !/^https?:\/\/[^/\s\\]+\/[^\s\\]*$/iu.test(settings.endpoint)
     || /[?#\p{C}]/u.test(settings.endpoint)) throw new Error('模型地址无效');
@@ -101,8 +101,8 @@ function parseFolderCompletion(payload: unknown, folderCount: number): FolderAdv
   return parseFolderAdvice(value, folderCount);
 }
 
-async function responsePayload(response: Response, signal: AbortSignal): Promise<unknown> {
-  if (!response.body || Number(response.headers.get('content-length')) > maxResponseBytes) throw new Error('模型响应过大或为空');
+export async function responseText(response: Response, signal: AbortSignal, maxBytes = maxResponseBytes): Promise<string> {
+  if (!response.body || Number(response.headers.get('content-length')) > maxBytes) throw new Error('模型响应过大或为空');
   const reader = response.body.getReader();
   const abort = () => { void reader.cancel().catch(() => undefined); };
   signal.addEventListener('abort', abort, { once: true });
@@ -115,16 +115,20 @@ async function responsePayload(response: Response, signal: AbortSignal): Promise
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxResponseBytes) throw new Error('模型响应过大');
+      if (size > maxBytes) throw new Error('模型响应过大');
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
-    return JSON.parse(text) as unknown;
+    return text;
   } finally {
     signal.removeEventListener('abort', abort);
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
+}
+
+export async function responsePayload(response: Response, signal: AbortSignal, maxBytes = maxResponseBytes): Promise<unknown> {
+  return JSON.parse(await responseText(response, signal, maxBytes)) as unknown;
 }
 
 type ChatMessage = { role: 'system' | 'user'; content: string };
