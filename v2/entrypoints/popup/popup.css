@@ -5,24 +5,24 @@ button, input, select { font: inherit; color: inherit; border: 0; background: no
 button, select { cursor: pointer; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; border-radius: 7px; white-space: nowrap; transition: background-color .12s, color .12s; }
 button:hover { background: var(--hover); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 .lucide { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
 .chip { padding: 0 8px; color: var(--accent-ink); font-size: 12px; }
 .popup { display: flex; flex-direction: column; max-height: 570px; min-height: 176px; }
 .hd, .sub, .ft, .note, .ask, .resume { flex: none; }
 .field { display: flex; gap: 10px; align-items: center; padding: 0 12px 0 19px; height: 55px; color: var(--fg2); border-bottom: 1px solid var(--line); }
 .field:focus-within { border-color: var(--rule); }
-.field > .lucide { color: var(--accent); width: 21px; height: 21px; }
-.field input { min-width: 0; flex: 1; outline: none; color: var(--fg); font-weight: 550; font-size: 18px; caret-color: var(--accent); }
+.field > .lucide { color: var(--accent-line); width: 21px; height: 21px; }
+.field input { min-width: 0; flex: 1; outline: none; color: var(--fg); font-weight: 550; font-size: 18px; caret-color: var(--accent-line); }
 .field input::placeholder { color: var(--fg3); font-weight: 400; font-size: 16px; }
 .field button { min-width: 30px; }
 .range { display: flex; align-items: center; gap: 3px; font-size: 12px; padding: 0 5px; border-radius: 6px; }
 .range select { height: 30px; appearance: none; text-align: center; width: 54px; outline: none; }
-.range:focus-within { outline: 2px solid var(--accent); }
+.range:focus-within { outline: 2px solid var(--accent-line); }
 .range .lucide { width: 14px; pointer-events: none; }
 .tools { position: relative; }
 .tools > button .lucide { width: 20px; height: 20px; }
-.tools [aria-expanded=true] { background: var(--sel); color: var(--accent); }
+.tools [aria-expanded=true] { background: var(--sel); color: var(--accent-ink); }
 .menu { display: grid; position: absolute; z-index: 2; top: 35px; right: 0; padding: 4px; min-width: 154px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); box-shadow: 0 6px 18px #0c14271a; }
 .menu .chip { justify-content: start; min-height: 32px; color: var(--fg); font-size: 13px; }
 .menu .chip:hover, .resume:hover { background: var(--sel); }
@@ -38,7 +38,7 @@ button:hover { background: var(--hover); }
 .row { position: relative; border-radius: 9px; }
 .row:hover { background: var(--hover); }
 .row.is-active { background: var(--sel); }
-.row.is-active::before { content: ''; position: absolute; left: 1px; top: 15px; height: 24px; width: 6px; background: var(--accent); clip-path: polygon(0 0,100% 0,100% 100%,50% 85%,0 100%); animation: cursor-in .13s var(--ease); pointer-events: none; }
+.row.is-active::before { content: ''; position: absolute; left: 1px; top: 15px; height: 24px; width: 6px; background: var(--accent-line); clip-path: polygon(0 0,100% 0,100% 100%,50% 85%,0 100%); animation: cursor-in .13s var(--ease); pointer-events: none; }
 @keyframes cursor-in { from { transform: scaleY(.65); } }
 /* 与虚拟滚动的 ROW_HEIGHT 相同；选中背景无过渡，回车目标始终唯一。 */
 .main { display: grid; width: 100%; height: 54px; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 11px; text-align: left; padding: 0 42px 0 14px; white-space: normal; }
@@ -60,7 +60,7 @@ button:hover { background: var(--hover); }
 .exp { position: absolute; top: 12px; right: 5px; width: 30px; color: var(--fg3); }
 .exp .lucide { transition: transform .175s var(--ease); }
 .exp[aria-expanded=true] .lucide { transform: rotate(180deg); }
-.is-active .exp { color: var(--accent); }
+.is-active .exp { color: var(--accent-ink); }
 .exp:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
 mark { background: var(--hit-bg); color: var(--accent-ink); border-radius: 3px; font-weight: 600; }
 .is-active mark { background: transparent; }

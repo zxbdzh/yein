@@ -246,7 +246,7 @@
 }
 
 .se-btn:hover:enabled {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--hover);
 }
 
@@ -273,8 +273,8 @@
 }
 
 .se-move:hover:enabled {
-  border-color: var(--accent-ink);
-  background: var(--accent-ink);
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
 }
 
 .se-move:disabled {
@@ -311,14 +311,14 @@
 }
 
 .se-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--sel);
   outline: 0;
 }
 
 .se-btn:focus-visible,
 .se-close:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 1px;
 }
 
