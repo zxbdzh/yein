@@ -47,6 +47,13 @@ describe('收藏编辑器', () => {
     expect(onEdit).not.toHaveBeenCalled();
   });
 
+  it('已有书签先显示所在目录的短名，仍能核对完整路径', () => {
+    const folder = '其他书签 / 内容创作 / 设计配色';
+    renderEditor({ created: false, folder, folderLabel: '设计配色' });
+    expect(screen.getByText('设计配色')).toHaveAttribute('title', folder);
+    expect(screen.getByText('示例链接')).toBeVisible();
+  });
+
   it('早已存在的书签显示已在，收藏的就是宿主网页时不显示标题', () => {
     Object.defineProperty(document, 'referrer', { value: base.url, configurable: true });
     renderEditor({ created: false });
@@ -98,7 +105,7 @@ describe('收藏编辑器', () => {
     onEdit.mockResolvedValue({ ...base, parentId: '9', folder: '工具/图片' });
     fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
 
-    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9', path: '工具/图片' }));
     expect(await screen.findByText('工具/图片')).toBeVisible();
     expect(screen.getByRole('textbox', { name: '用途' })).toHaveValue('草稿');
   });
@@ -141,7 +148,7 @@ describe('收藏编辑器', () => {
     expect(onEdit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
 
-    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9', path: '工具/图片' }));
     expect(await screen.findByText('工具/图片')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^移到/ })).not.toBeInTheDocument();
   });
@@ -155,7 +162,8 @@ describe('收藏编辑器', () => {
 
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith({ ask: '', session: 's1' });
-    expect(screen.getByRole('status')).toHaveTextContent('已收藏，AI 推荐中');
+    expect(screen.getByText('已收藏')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('AI 推荐中');
     expect(document.activeElement).toBe(document.body);
 
     await act(async () => {
@@ -250,7 +258,7 @@ describe('收藏编辑器', () => {
     expect(move).toHaveTextContent('本机');
     fireEvent.click(move);
 
-    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9', path: '工具/图片' }));
   });
 
   it('保存用途后仍保留 AI 会话和推荐', async () => {
@@ -311,6 +319,140 @@ describe('收藏编辑器', () => {
     expect(screen.getByText('想收在哪？')).toBeVisible();
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
+  it.each(['悬停', '按住', '聚焦'])('%s本机建议时，AI 不能偷换按钮、来源或理由', async mode => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValueOnce(new Promise<SavedBookmark>(resolve => { release = resolve; }))
+      .mockResolvedValueOnce({ ...base, parentId: '9', folder: '工具 / 图片' });
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具 / 图片' } }, onEdit);
+    const button = screen.getByRole('button', { name: '移到 工具 / 图片' });
+    expect(button).toBeEnabled();
+    if (mode === '悬停') fireEvent.pointerEnter(button);
+    if (mode === '聚焦') fireEvent.focus(button);
+    if (mode === '按住') {
+      fireEvent.pointerDown(button);
+      fireEvent.pointerLeave(button);
+    }
+    await act(async () => release({ ...base, ai: { ...ready, reply: '更适合设计' }, suggested: { id: '10', path: '设计' } }));
+    expect(screen.queryByText('更适合设计')).toBeNull();
+    expect(button).toHaveTextContent('本机');
+    expect(screen.getByText(/AI 已回复/)).toBeVisible();
+    if (mode === '悬停') {
+      fireEvent.pointerLeave(button);
+      expect(await screen.findByRole('button', { name: '移到 设计' })).toHaveTextContent('AI');
+    } else if (mode === '聚焦') {
+      fireEvent.click(button);
+      expect(onEdit).toHaveBeenLastCalledWith({ moveTo: '9', path: '工具 / 图片' });
+      expect(await screen.findByText('已移到')).toBeVisible();
+      expect(screen.queryByText('更适合设计')).toBeNull();
+    } else {
+      fireEvent.pointerUp(window);
+      expect(await screen.findByText('更适合设计')).toBeVisible();
+    }
+  });
+
+  it('鼠标停在旧建议上时用回车追问，旧按钮消失不再等待移出事件', async () => {
+    const onEdit = vi.fn().mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '按论坛' }, suggested: { id: '7', path: '论坛' } })
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '按工具' }, suggested: { id: '8', path: '工具 / 远控' } });
+    renderEditor({ ai: ready }, onEdit);
+    await screen.findByText('按论坛');
+    fireEvent.click(screen.getByText('聊一聊'));
+    const input = screen.getByLabelText('问 AI');
+    fireEvent.pointerEnter(screen.getByRole('button', { name: '移到 论坛' }));
+    fireEvent.change(input, { target: { value: '这是远控工具' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByText('正在重新推荐')).toBeNull());
+    expect(screen.getByRole('button', { name: '移到 工具 / 远控' })).toBeEnabled();
+  });
+
+  it('等待中按本机建议移动，晚到的 AI 不覆盖结果和未发送的草稿', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValueOnce(new Promise<SavedBookmark>(resolve => { release = resolve; }))
+      .mockResolvedValueOnce({ ...base, parentId: '9', folder: '工具 / 图片' });
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具 / 图片' } }, onEdit);
+    fireEvent.click(screen.getByText('聊一聊'));
+    fireEvent.change(screen.getByLabelText('问 AI'), { target: { value: '别按论坛' } });
+    fireEvent.click(screen.getByRole('button', { name: '移到 工具 / 图片' }));
+    expect(await screen.findByText('已移到')).toBeVisible();
+    await act(async () => release({ ...base, ai: { ...ready, reply: '改到设计' }, suggested: { id: '10', path: '设计' } }));
+    expect(screen.queryByText('改到设计')).toBeNull();
+    expect(screen.getByDisplayValue('别按论坛')).toBeVisible();
+    expect(onEdit).toHaveBeenCalledTimes(2);
+  });
+
+  it('目录失效后仍能看到用途草稿，不改用刚收到的 AI 建议自动重试', async () => {
+    let release!: (value: SavedBookmark) => void;
+    const onEdit = vi.fn().mockReturnValueOnce(new Promise<SavedBookmark>(resolve => { release = resolve; }))
+      .mockRejectedValueOnce(new Error('推荐目录已失效，请重新查看'));
+    renderEditor({ ai: ready, suggested: { id: '9', path: '工具 / 图片' } }, onEdit);
+    fireEvent.click(screen.getByText('补用途'));
+    fireEvent.change(screen.getByLabelText('用途'), { target: { value: '给商品图换白底' } });
+    const move = screen.getByRole('button', { name: '移到 工具 / 图片' });
+    fireEvent.pointerEnter(move);
+    await act(async () => release({ ...base, ai: { ...ready, reply: '按设计分' }, suggested: { id: '10', path: '设计' } }));
+    fireEvent.click(move);
+    expect(await screen.findByRole('alert')).toHaveTextContent('推荐目录已失效');
+    expect(screen.getByLabelText('用途')).toHaveValue('给商品图换白底');
+    expect(screen.queryByText('已移到')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^移到/ })).toBeNull();
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(onEdit).toHaveBeenLastCalledWith({ moveTo: '9', path: '工具 / 图片' });
+  });
+
+  it('主动纠正时暂停旧建议，失败后不可复用，重试换目录才说改荐', async () => {
+    let reject!: (cause: Error) => void;
+    const onEdit = vi.fn().mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '按论坛' }, suggested: { id: '7', path: '论坛' } })
+      .mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }))
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '按工具' }, suggested: { id: '8', path: '工具 / 远控' } });
+    renderEditor({ ai: ready }, onEdit);
+    await screen.findByText('按论坛');
+    fireEvent.click(screen.getByText('聊一聊'));
+    fireEvent.change(screen.getByLabelText('问 AI'), { target: { value: '是远控' } });
+    fireEvent.click(screen.getByText('发送'));
+    expect(screen.getByText('按论坛')).toBeVisible();
+    expect(screen.getByRole('button', { name: '正在重新推荐' })).toBeDisabled();
+    await act(async () => reject(new Error('模型收藏推荐失败，请检查模型设置')));
+    expect(screen.queryByText(/请检查模型设置/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '移到 论坛' })).toBeNull();
+    fireEvent.click(screen.getByText('重试'));
+    expect(await screen.findByText(/改荐/)).toBeVisible();
+  });
+
+  it('提示等待和路过不消耗阅读时间，主动填写后不再自动关闭', async () => {
+    vi.useFakeTimers();
+    try {
+      const onClose = vi.fn();
+      let release!: (value: SavedBookmark) => void;
+      const onEdit = vi.fn().mockReturnValueOnce(new Promise<SavedBookmark>(resolve => { release = resolve; }));
+      render(<SaveEditor toast saved={{ ...base, ai: ready }} onEdit={onEdit} onClose={onClose} />);
+      act(() => vi.advanceTimersByTime(15_000));
+      expect(onClose).not.toHaveBeenCalled();
+      await act(async () => release({ ...base, ai: { ...ready, reply: '按用途' } }));
+      act(() => vi.advanceTimersByTime(4000));
+      const root = screen.getByText('按用途').closest('.se')!;
+      fireEvent.pointerEnter(root);
+      act(() => vi.advanceTimersByTime(12000));
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.pointerLeave(root);
+      act(() => vi.advanceTimersByTime(5900));
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(101));
+      expect(onClose).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('悬停查看和编辑是两种行为，开始补用途后离开也不自动收起', () => {
+    vi.useFakeTimers();
+    try {
+      const onClose = vi.fn();
+      render(<SaveEditor toast saved={base} onEdit={vi.fn()} onClose={onClose} />);
+      fireEvent.click(screen.getByText('补用途'));
+      fireEvent.change(screen.getByLabelText('用途'), { target: { value: '草稿' } });
+      act(() => vi.advanceTimersByTime(20_000));
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('用途')).toHaveValue('草稿');
+    } finally { vi.useRealTimers(); }
+  });
+
   it('AI 推荐等待期间先显示本机推荐，AI 答复后换成 AI 推荐', async () => {
     let release!: (value: SavedBookmark) => void;
     const onEdit = vi.fn().mockReturnValue(new Promise<SavedBookmark>(resolve => {
@@ -338,7 +480,7 @@ describe('收藏编辑器', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('模型响应超时');
 
     fireEvent.click(screen.getByRole('button', { name: /移到 工具\/图片/ }));
-    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9' }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith({ moveTo: '9', path: '工具/图片' }));
   });
 
   it('重试成功后换回 AI 推荐', async () => {

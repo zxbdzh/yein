@@ -112,7 +112,7 @@ function agrees(reply: string, chosen: string, folders: string[]): boolean {
   return !folders.some(folder => folder !== chosen && [...leaf(folder)].length >= 3 && text.includes(leaf(folder)));
 }
 
-type ChatChange = Exclude<SaveChange, { purpose: string }>;
+type ChatChange = Extract<SaveChange, { session: string }>;
 export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promise<SavedBookmark> {
   const { session } = change;
   if (!session || typeof session !== 'string' || Object.keys(change).length !== 2 || busy.has(session)) {
@@ -132,7 +132,7 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
     if ('moveTo' in change) {
       await authorizedModel(chat);
       if (!chat.suggested || change.moveTo !== chat.suggested.id) throw new Error('请重新选择推荐目录');
-      const moved = await editSaved(ref, { moveTo: change.moveTo }, chat.suggested);
+      const moved = await editSaved(ref, { moveTo: change.moveTo, path: chat.suggested.path }, chat.suggested);
       await chrome.storage.session.remove(key);
       return moved;
     }

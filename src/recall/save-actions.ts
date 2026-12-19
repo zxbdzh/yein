@@ -79,7 +79,7 @@ async function saveFromTab(tab: chrome.tabs.Tab, link?: string) {
 }
 
 function changeSaved(ref: BookmarkRef, change: SaveChange) {
-  if ('ask' in change || ('moveTo' in change && 'session' in change)) return respondToChat(ref, change);
+  if ('session' in change) return respondToChat(ref, change);
   return editSaved(ref, change);
 }
 async function handleRequest(message: SaveRequest, sender: chrome.runtime.MessageSender): Promise<SaveReply | null> {

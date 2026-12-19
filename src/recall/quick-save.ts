@@ -63,13 +63,38 @@ function bookmarkIndex(tree: Node[]) {
     }
     return true;
   };
-  return { nodes, byId, path, writable };
+  // 目录名本身也可能含「 / 」。按用户看到的末段分组，完整路径仍相同就不给移动按钮。
+  const leaf = (title: string) => title.split(' / ').at(-1)!;
+  const names = new Map<string, Node[]>();
+  for (const node of nodes) {
+    if (node.url !== undefined) continue;
+    const key = leaf(node.title);
+    const list = names.get(key) ?? [];
+    list.push(node);
+    names.set(key, list);
+  }
+  function choice(id: string) {
+    const node = byId.get(id);
+    if (!node) return;
+    const full = path(id);
+    const others = (names.get(leaf(node.title)) ?? []).filter(item => item.id !== id).map(item => path(item.id));
+    if (others.includes(full)) return;
+    if (!others.length && !node.title.includes(' / ')) return { id, path: full };
+    const parts = full.split(' / ');
+    let label = node.title;
+    const parentDepth = node.title.split(' / ').length + 1;
+    for (let depth = parentDepth; depth <= parts.length && others.some(s => s === label || s.endsWith(' / ' + label)); depth++) {
+      label = parts.slice(-depth).join(' / ');
+    }
+    return { id, path: full, label };
+  }
+  return { nodes, byId, path, writable, choice };
 }
 
 export async function availableFolders() {
-  const { nodes, path, writable } = bookmarkIndex(await chrome.bookmarks.getTree());
+  const { nodes, choice, writable } = bookmarkIndex(await chrome.bookmarks.getTree());
   return nodes.filter(node => node.title.trim() && node.parentId !== '0' && writable(node))
-    .map(node => ({ id: node.id, path: path(node.id) }));
+    .flatMap(node => choice(node.id) ?? []);
 }
 
 async function describe(node: Node, created = false): Promise<SavedBookmark> {
@@ -77,7 +102,7 @@ async function describe(node: Node, created = false): Promise<SavedBookmark> {
     chrome.bookmarks.getTree().catch(() => []),
     readSavedPurposes().catch(() => new Map<string, string>())
   ]);
-  const { nodes, byId, path, writable } = bookmarkIndex(tree);
+  const { nodes, byId, path, writable, choice } = bookmarkIndex(tree);
   const purpose = purposes.get(savedPurposeKey(node.id, node.url!)) ?? '';
   // 右键收藏链接时标题可能就是网址，不能因为两个网址都有 https 或 com 就推荐目录。
   const label = (item: Node) => item.title === item.url ? '' : item.title;
@@ -107,10 +132,13 @@ async function describe(node: Node, created = false): Promise<SavedBookmark> {
   const ranked = [...scores].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   // 同分时缺乏唯一依据，留在当前目录。
   const suggested = ranked[0] && ranked[0][0] !== node.parentId && ranked[0][1] > (ranked[1]?.[1] ?? 0)
-    ? { id: ranked[0][0], path: path(ranked[0][0]) } : undefined;
+    ? choice(ranked[0][0]) : undefined;
+  const location = choice(node.parentId!);
   return {
     id: node.id, url: node.url!, title: node.title, parentId: node.parentId!,
-    folder: path(node.parentId!), purpose, created, ...(suggested ? { suggested } : {})
+    folder: location?.path ?? path(node.parentId!),
+    folderLabel: location && (location.label ?? byId.get(location.id)?.title),
+    purpose, created, ...(suggested ? { suggested } : {})
   };
 }
 
@@ -134,12 +162,15 @@ export async function editSaved(
   ref: BookmarkRef, change: SaveChange, approved?: { id: string; path: string }
 ): Promise<SavedBookmark> {
   checkRef(ref);
-  if (!change || typeof change !== 'object' || Object.keys(change).length !== 1) throw new Error('收藏修改无效');
+  if (!change || typeof change !== 'object' || Object.keys(change).length !== ('purpose' in change ? 1 : 2)) {
+    throw new Error('收藏修改无效');
+  }
   if ('purpose' in change) {
     if (typeof change.purpose !== 'string' || [...change.purpose].length > purposeLimit) {
       throw new Error(`用途最多 ${purposeLimit} 字`);
     }
-  } else if (!('moveTo' in change) || typeof change.moveTo !== 'string' || !change.moveTo) {
+  } else if (!('moveTo' in change) || typeof change.moveTo !== 'string' || !change.moveTo
+    || !('path' in change) || typeof change.path !== 'string') {
     throw new Error('收藏修改无效');
   }
   return serialize(async () => {
@@ -156,7 +187,7 @@ export async function editSaved(
     const destination = approved
       ? (await availableFolders()).find(item => item.id === approved.id && item.path === approved.path)
       : (await describe(node)).suggested;
-    if (destination?.id !== change.moveTo) throw new Error('推荐目录已失效，请重新查看');
+    if (destination?.id !== change.moveTo || destination.path !== change.path) throw new Error('推荐目录已失效，请重新查看');
     const [folder] = await chrome.bookmarks.get(change.moveTo);
     if (!folder || folder.url !== undefined || folder.parentId === undefined || folder.unmodifiable) {
       throw new Error('推荐目录不可写');

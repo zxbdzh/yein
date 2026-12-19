@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { privateValues } from '../../src/recall/private-store';
-import { editSaved, installSavedCleanup, quickSave, readSaved } from '../../src/recall/quick-save';
+import { availableFolders, editSaved, installSavedCleanup, quickSave, readSaved } from '../../src/recall/quick-save';
 import { readBookmarks } from '../../src/recall/bookmarks';
 import { search } from '../../src/recall/search';
 
@@ -70,7 +70,7 @@ it('只接受普通网页，拒绝过长用途、错位标识和非推荐移动'
   const saved = await quickSave(input);
   await expect(editSaved(saved, { purpose: '字'.repeat(161) })).rejects.toThrow();
   await expect(editSaved({ ...saved, url: url + '2' }, { purpose: '错误' })).rejects.toThrow();
-  await expect(editSaved(saved, { moveTo: '3' })).rejects.toThrow();
+  await expect(editSaved(saved, { moveTo: '3', path: '其他书签 / 商品修图' })).rejects.toThrow();
   expect(move).not.toHaveBeenCalled();
 });
 
@@ -80,7 +80,8 @@ it('改名时浏览器会附带未变的网址，保留手写用途。切换网�
   await editSaved(saved, { purpose });
   changed(saved.id, { title: 'Studio', url });
   expect((await readSaved(saved)).purpose).toBe(purpose);
-  expect(search({ pages: await readBookmarks(), historyEnabled: false }, purpose, 'all')[0]?.url).toBe(url);
+  expect(search({ pages: await readBookmarks(), historyEnabled: false }, purpose, 'all')[0])
+    .toMatchObject({ url, purpose, hasSavedPurpose: true });
   changed(saved.id, { title: 'Studio', url: url + '2' });
   expect((await readSaved(saved)).purpose).toBe('');
 });
@@ -93,10 +94,38 @@ it('同站优先于一批只含通用词的标题，确认后才移动，移动�
   const saved = await quickSave(input);
   expect(saved.suggested).toEqual({ id: '3', path: '其他书签 / 商品修图' });
   expect(move).not.toHaveBeenCalled();
-  const moved = await editSaved(saved, { moveTo: '3' });
+  const moved = await editSaved(saved, { moveTo: '3', path: saved.suggested!.path });
   expect(moved.parentId).toBe('3');
+  expect(moved.folderLabel).toBe('商品修图');
   expect(moved.suggested).toBeUndefined();
   await expect(readSaved(saved)).rejects.toThrow();
+});
+
+it('目录名自带分隔符时，不能按两条完全相同的显示路径移动', async () => {
+  unrelated.children.push({ id: '8', parentId: unrelated.id, title: folder.title, children: [] });
+  const combined = { id: '9', parentId: other.id, title: unrelated.title + ' / ' + folder.title, children: [] as Node[] };
+  combined.children.push({ id: '10', parentId: combined.id, title: '参考', url: 'https://studio.example.test/a' });
+  other.children.push(combined);
+  expect((await availableFolders()).map(item => item.id)).toEqual([folder.id, unrelated.id]);
+  const saved = await quickSave(input);
+  expect(saved.suggested).toBeUndefined();
+  await expect(editSaved(saved, { moveTo: combined.id, path: '其他书签 / 无关资料 / 商品修图' })).rejects.toThrow('失效');
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('同名建议能核对上级；改名后即使同站仍然匹配也不能按旧路径移入', async () => {
+  unrelated.children.push({ id: '8', parentId: unrelated.id, title: folder.title, children: [] });
+  folder.children.push({ id: '7', parentId: folder.id, title: '参考', url: 'https://studio.example.test/a' });
+  const saved = await quickSave(input);
+  expect(saved.suggested?.label).toBe('其他书签 / 商品修图');
+  const title = folder.title;
+  try {
+    folder.title = '改名';
+    await expect(editSaved(saved, { moveTo: folder.id, path: saved.suggested!.path })).rejects.toThrow('失效');
+    expect(move).not.toHaveBeenCalled();
+  } finally {
+    folder.title = title;
+  }
 });
 
 it('只有用途指向已有目录时才推荐，清空或删除整层目录会移除对应记录', async () => {
@@ -107,7 +136,7 @@ it('只有用途指向已有目录时才推荐，清空或删除整层目录会�
   await editSaved(target, { purpose: '' });
   expect((await readSaved(saved)).purpose).toBe('');
   await editSaved(target, { purpose: '商品修图' });
-  const moved = await editSaved(target, { moveTo: '3' });
+  const moved = await editSaved(target, { moveTo: '3', path: target.suggested!.path });
   removed('3', { node: folder });
   expect((await readSaved(moved)).purpose).toBe('');
   expect(await privateValues.count()).toBe(0);

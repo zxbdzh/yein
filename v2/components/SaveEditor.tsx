@@ -14,6 +14,7 @@ interface SaveEditorProps {
   saved: SavedBookmark;
   onEdit: (change: SaveChange) => Promise<SavedBookmark>;
   onClose: () => void;
+  toast?: boolean;
 }
 
 // 收藏的多半是当前网页，此时宿主页面就是目标；右键链接等其余情况显示标题，免得认错。
@@ -24,9 +25,10 @@ function showsTarget(saved: SavedBookmark): boolean {
 interface Turn {
   question: string;
   reply: string;
+  folder?: string;
 }
 
-export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
+export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditorProps) {
   const [current, setCurrent] = useState(saved);
   const [draft, setDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -39,6 +41,14 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const [question, setQuestion] = useState('');
   const [chatting, setChatting] = useState(false);
   const history = useRef<HTMLUListElement>(null);
+  const [slow, setSlow] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [engaged, setEngaged] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [incoming, setIncoming] = useState<SavedBookmark>();
+  const guards = useRef(new Set<string>());
+  const request = useRef(0);
+  const remaining = useRef(6500);
   const autoAsked = useRef(false);
   const editing = draft !== undefined;
   const ai = current.ai;
@@ -46,12 +56,69 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   const fromAI = canAsk && !!ai.reply;
   const originalParent = useRef(saved.parentId);
   const moved = current.parentId !== originalParent.current;
-  // AI 等待期间和失败后都先显示本机推荐并标成本机，AI 答复后换成 AI 的建议。
-  const suggested = current.suggested?.id === current.parentId ? undefined : current.suggested;
+  const suggested = moved || current.suggested?.id === current.parentId ? undefined : current.suggested;
+  const correcting = !!pendingQuestion;
+  const lastFolder = turns.at(-2)?.folder;
+  const revised = fromAI && lastFolder && suggested && lastFolder !== suggested.id;
+
+  // 鼠标离开不能解开键盘焦点或按住状态，三者都结束才切换按钮和解释。
+  function guard(kind: string, active: boolean) {
+    if (active) guards.current.add(kind);
+    else guards.current.delete(kind);
+    setHeld(guards.current.size > 0);
+  }
+  useEffect(() => {
+    const release = () => guard('press', false);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!asking) return;
+    const timer = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+
+  // 只给角落提示倒计时。路过暂停、离开续读；键盘或主动编辑后常驻。
+  useEffect(() => {
+    if (moved) remaining.current = 2000;
+    else if (asking) remaining.current = 10_000;
+  }, [asking, moved]);
+  useEffect(() => {
+    if (!toast || hover || asking || incoming || busy || editing || question || failure || error
+      || (!moved && engaged)) return;
+    const start = Date.now();
+    const timer = window.setTimeout(onClose, remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current -= Date.now() - start;
+    };
+  }, [toast, hover, asking, incoming, busy, editing, question, failure, error, moved, engaged, onClose]);
+
+  useEffect(() => {
+    if (!incoming || held || busy || moved) return;
+    setCurrent(prev => ({ ...prev, ai: incoming.ai, suggested: incoming.suggested }));
+    setTurns(list => [...list, { question: pendingQuestion ?? '', reply: incoming.ai?.reply ?? '', folder: incoming.suggested?.id }]);
+    setIncoming(undefined);
+    setPendingQuestion(undefined);
+  }, [incoming, held, busy, moved, pendingQuestion]);
 
   async function run(change: SaveChange): Promise<boolean> {
     // 上一次提交还没回来时不再发新的，避免回车连按重复提交。
     if (busy) return false;
+    if ('moveTo' in change) {
+      // 点击本机建议后，即使移动失败也不能复活旧推荐或用另一目录自动重试。
+      request.current++;
+      setIncoming(undefined);
+      setPendingQuestion(undefined);
+      setFailure(undefined);
+      guards.current.clear();
+      setHeld(false);
+    }
     setBusy(true);
     setError('');
     try {
@@ -59,8 +126,8 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
       // 保存用途只回普通书签，AI 会话和它给的推荐要留着继续用。
       setCurrent(prev => 'purpose' in change
         ? { ...next, created: prev.created, ai: prev.ai,
-            suggested: prev.ai?.status === 'ready' && prev.ai.reply ? prev.suggested : next.suggested }
-        : { ...next, suggested: undefined });
+            suggested: moved || prev.ai?.reply ? prev.suggested : next.suggested }
+        : { ...next, created: prev.created, suggested: undefined });
       return true;
     } catch (cause) {
       if ('moveTo' in change) setCurrent(prev => ({ ...prev, suggested: undefined }));
@@ -75,18 +142,23 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
     const session = current.ai?.session;
     // 上一次提问还没回来时不再发新的。
     if (!session || asking) return;
+    const ticket = ++request.current;
+    // 主动纠正时旧按钮会卸载，不一定能收到离开或失焦事件。
+    if (text) {
+      guards.current.clear();
+      setHeld(false);
+    }
+    setSlow(false);
     setPendingQuestion(text);
     setFailure(undefined);
     setError('');
     try {
       const next = await onEdit({ ask: text, session });
-      // 推荐和手写用途可以同时返回，互不覆盖。
-      setCurrent(prev => ({ ...prev, ai: next.ai, suggested: next.suggested }));
-      setTurns(list => [...list, { question: text, reply: next.ai?.reply ?? '' }]);
+      if (ticket === request.current) setIncoming(next);
     } catch (cause) {
-      if (text) setCurrent(prev => prev.ai?.reply ? { ...prev, suggested: undefined } : prev);
+      if (ticket !== request.current) return;
+      if (text) setCurrent(prev => ({ ...prev, suggested: undefined }));
       setFailure({ question: text, reason: cause instanceof Error ? cause.message : '请稍后再试' });
-    } finally {
       setPendingQuestion(undefined);
     }
   }, [current.ai?.session, asking, onEdit]);
@@ -113,9 +185,9 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
 
   // 只有用户点按钮才移动；AI 给的推荐带上会话，本机推荐不带。
   function move() {
-    if (!suggested) return;
+    if (!suggested || correcting || busy) return;
     const session = fromAI ? current.ai?.session : undefined;
-    void run(session ? { moveTo: suggested.id, session } : { moveTo: suggested.id });
+    void run(session ? { moveTo: suggested.id, session } : { moveTo: suggested.id, path: suggested.path });
   }
 
   function send() {
@@ -147,16 +219,16 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
   }
 
   return (
-    <div className="se" onKeyDown={onKeyDown}>
+    <div className={toast ? 'se se-toast' : 'se'} onKeyDown={onKeyDown}
+      onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}
+      onFocus={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onKeyDownCapture={() => setEngaged(true)}>
       <div className="se-head">
         <span className="se-state">
           <Check {...icon} />
-          {moved ? '已移到' : current.created ? '已收藏' : '已在'}
+          {moved || current.created ? '已收藏' : '已在'}
         </span>
-        <span className="se-folder" title={current.folder}>
-          {current.folder}
-        </span>
-        {!moved && showsTarget(current) && (
+        {!moved && <span className="se-folder" title={current.folder}>{current.folderLabel || current.folder}</span>}
+        {(moved || showsTarget(current)) && (
           <span className="se-title" title={current.title}>
             {current.title}
           </span>
@@ -166,16 +238,16 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         </button>
       </div>
 
-      {canAsk && (turns.length > 0 || (chatting && unanswered)) && (
-        <div className={turns.length ? 'se-reply' : undefined}>
+      {!moved && canAsk && (turns.length > 0 || (chatting && unanswered)) && (
+        <div className={turns.length ? 'se-reply' : undefined} data-expanded={chatting}>
           {turns.length > 0 && (
-            <span className="se-mark" aria-hidden="true">
-              <Sparkles {...icon} /> AI
+            <span className="se-mark">
+              <Sparkles {...icon} /> {revised ? 'AI · 改荐' : 'AI'}
             </span>
           )}
           <ul className="se-chat" ref={history} aria-live="polite">
             {(chatting ? turns : turns.slice(-1)).map((turn, index) => (
-              <li key={index}>
+              <li key={chatting ? index : turns.length - 1}>
                 {chatting && turn.question && <p className="se-q">{turn.question}</p>}
                 <p className="se-a">{turn.reply || 'AI 没有给出说明'}</p>
               </li>
@@ -186,13 +258,17 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
       )}
 
       {canAsk && asking && (
-        <p className="se-note" role="status">
-          <Sparkles aria-hidden="true" className="se-icon se-spin" />
-          {turns.length ? 'AI 正在回复…' : '已收藏，AI 推荐中，本机推荐可先用…'}
-        </p>
+        <div className="se-note se-wait" role="status">
+          <Sparkles aria-hidden="true" className={incoming ? 'se-icon' : 'se-icon se-spin'} />
+          {incoming ? <>AI 已回复<button className="se-btn" type="button" onClick={() => {
+            guards.current.clear();
+            setHeld(false);
+          }}>查看</button></> : correcting ? '正在根据你的说明调整…'
+            : slow ? (suggested ? '还在等 AI，可先用本机建议' : '还在等 AI，书签已保存') : 'AI 推荐中…'}
+        </div>
       )}
 
-      {ai?.status === 'off' && (
+      {!moved && ai?.status === 'off' && (
         <p className="se-note">
           还没开启 AI 推荐。
           <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
@@ -202,12 +278,12 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         </p>
       )}
 
-      {ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
+      {!moved && ai?.status === 'blocked' && ai.reply && <p className="se-note">{ai.reply}</p>}
 
       {canAsk && failure && (
         <p className="se-error" role="alert">
           <CircleAlert {...icon} />
-          {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没拿到 AI 建议，请检查模型设置。'
+          {failure.reason.startsWith('模型收藏推荐失败') ? '暂时没收到有效的建议，可稍后重试。'
             : failure.reason === '模型请求超时' ? '模型响应超时，可稍后重试。' : failure.reason}
           <button type="button" className="se-btn" onClick={() => void ask(failure.question)}>
             <RotateCcw {...icon} />
@@ -216,7 +292,10 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         </p>
       )}
 
-      {canAsk && chatting && (
+      {moved && question && <label className="se-note">未发送的草稿
+        <input className="se-input" value={question} readOnly onKeyDown={event => { if (event.key === 'Enter') event.stopPropagation(); }} />
+      </label>}
+      {!moved && canAsk && chatting && (
         <div className="se-row se-compose">
           <input
             className="se-input"
@@ -276,7 +355,7 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
             )}
           </>
         )}
-        {canAsk && (
+        {!moved && canAsk && (
           <button type="button" className="se-btn" aria-expanded={chatting} onClick={() => setChatting(open => !open)}>
             {chatting ? <ChevronUp {...icon} /> : <MessageCircle {...icon} />}
             {chatting ? '收起对话' : '聊一聊'}
@@ -291,19 +370,25 @@ export function SaveEditor({ saved, onEdit, onClose }: SaveEditorProps) {
         </p>
       )}
 
-      {suggested && (
-        <button
-          type="button"
-          className="se-btn se-move"
-          aria-label={`移到 ${suggested.path}`}
-          title={suggested.path}
-          disabled={busy || asking}
-          onClick={move}
-        >
-          <FolderInput {...icon} />
-          移到 <span className="se-path">{suggested.path}</span>
-          <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
-        </button>
+      {moved ? (
+        <div className="se-done" role="status">
+          <Check {...icon} /><b>已移到</b><span>{current.folder}</span>
+        </div>
+      ) : correcting ? (
+        <button type="button" className="se-btn se-move" disabled>正在重新推荐</button>
+      ) : suggested && (
+        <div className="se-destination">
+          <button type="button" className="se-btn se-move" aria-label={`移到 ${suggested.path}`}
+            disabled={busy} onClick={move}
+            onFocus={() => guard('focus', true)} onBlur={() => guard('focus', false)}
+            onPointerEnter={() => guard('hover', true)} onPointerLeave={() => guard('hover', false)}
+            onPointerDown={() => guard('press', true)}>
+            <FolderInput {...icon} />移到
+            <span className="se-path" key={suggested.id}>{suggested.label ?? suggested.path.split(' / ').at(-1)}</span>
+            <span className="se-tag" aria-hidden="true">{fromAI ? 'AI' : '本机'}</span>
+          </button>
+          {suggested.path.includes(' / ') && <span className="se-full-path" aria-hidden="true">{suggested.path}</span>}
+        </div>
       )}
     </div>
   );
