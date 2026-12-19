@@ -64,6 +64,7 @@ it('keeps the clicked link for the popup if the page cannot show a receipt', asy
   expect(quickSave).toHaveBeenCalledWith({ url: linkUrl, title: linkUrl });
   const request = { type: 'save-pending', tabId: tab.id } as const;
   expect(await send(request, 'save.html')).toBeNull();
+  expect(await send(request, 'launcher.html')).toBeNull();
   expect(await send(request)).toEqual({ saved: link });
   expect(await send(request)).toBeNull();
 });

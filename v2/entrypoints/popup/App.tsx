@@ -134,7 +134,7 @@ function cluesFor(rows: RecallPage[], words: string[]) {
   return rows.map((page, i) => page.hasSavedPurpose ? page.purpose : candidates[i]?.find(s => counts.get(s) === 1));
 }
 
-export default function App() {
+export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   const [state, setState] = useState<PopupState>();
   const [query, setQuery] = useState('');
   const [range, setRange] = useState<TimeRange>('all');
@@ -295,7 +295,7 @@ export default function App() {
   function activate(index: number, forceNew = false) {
     const page = pages[index];
     if (!page) return;
-    void openPage(page, forceNew).catch(() => setNotice('无法打开这个网页'));
+    void openPage(page, forceNew).then(onDismiss).catch(() => setNotice('无法打开这个网页'));
   }
 
   function toggleExpand(index: number) {
@@ -393,6 +393,12 @@ export default function App() {
     }
     const target = event.target as HTMLElement;
     const tag = target.tagName;
+    if (event.key === 'Escape' && text) {
+      event.preventDefault();
+      reset('');
+      inputRef.current?.focus();
+      return;
+    }
     if (tag === 'SELECT' || (tag === 'BUTTON' && !target.classList.contains('exp'))) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
@@ -428,10 +434,6 @@ export default function App() {
     } else if (event.key === 'Enter' && tag !== 'BUTTON') {
       activate(active);
       event.preventDefault();
-    } else if (event.key === 'Escape') {
-      if (text) event.preventDefault();
-      reset('');
-      inputRef.current?.focus();
     }
   }
   function onScroll(event: UIEvent<HTMLDivElement>) {
@@ -457,7 +459,7 @@ export default function App() {
   );
 
   return (
-    <section className="popup" role="dialog" aria-label="Siftmark 搜索" onKeyDown={onKeyDown}>
+    <section className="popup" role="dialog" aria-modal={onDismiss ? true : undefined} aria-label="页引 · PageCue 搜索" onKeyDown={onKeyDown}>
       <header className="hd">
         <div className="field">
           <Search aria-hidden="true" />
@@ -514,12 +516,13 @@ export default function App() {
                 {!inline && !localTerms && localAction}
                 {!inline && !modelTerms && modelAction}
                 {(text || state?.historyEnabled) && historyAction}
-                <button type="button" className="chip" onClick={() => void openSettings().catch(() => setNotice('无法打开设置'))}>
+                <button type="button" className="chip" onClick={() => void openSettings().then(onDismiss).catch(() => setNotice('无法打开设置'))}>
                   <Settings aria-hidden="true" />设置
                 </button>
               </div>
             )}
           </div>
+          {onDismiss && !text && <button type="button" aria-label="关闭搜索" onClick={onDismiss}><X /></button>}
         </div>
       </header>
 
@@ -688,7 +691,7 @@ export default function App() {
                 ))}
               </>
             ) : (
-              <button type="button" className="chip" onClick={() => void openShortcuts()}>
+              <button type="button" className="chip" onClick={() => void openShortcuts().then(onDismiss).catch(() => setNotice('无法打开快捷键设置'))}>
                 设置快捷键
               </button>
             )}

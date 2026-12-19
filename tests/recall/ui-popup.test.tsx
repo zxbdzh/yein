@@ -224,6 +224,23 @@ describe('2.0 搜索弹窗', () => {
     expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '', 'all', []);
   });
 
+  it('页内启动器在按钮上按 Esc 也先清词，打开网页成功后才收起', async () => {
+    const close = vi.fn();
+    render(<App onDismiss={close} />);
+    const input = screen.getByLabelText('搜索');
+    fireEvent.change(input, { target: { value: '抠图' } });
+    expect(screen.queryByLabelText('关闭搜索')).toBeNull();
+    expect(fireEvent.keyDown(screen.getByLabelText('更多操作'), { key: 'Escape' })).toBe(false);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    vi.mocked(client.openPage).mockRejectedValueOnce(new Error('打开失败'));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByText('无法打开这个网页')).toBeVisible();
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+
   it('空结果时不提示不可用的选择、详情和新开操作', () => {
     vi.mocked(client.search).mockReturnValue([]);
     render(<App />);

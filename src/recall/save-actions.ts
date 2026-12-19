@@ -5,6 +5,7 @@ import type { SaveReply, SaveRequest } from './save-client';
 import { showSaveFrame } from './save-frame';
 import type { BookmarkRef, SaveChange, SavedBookmark } from './save-types';
 import { beginChat, chatKey, respondToChat } from './folder-chat';
+import { launcherKey } from './launcher';
 
 const savePage = 'siftmark-save-page';
 const saveLink = 'siftmark-save-link';
@@ -107,7 +108,14 @@ async function handleRequest(message: SaveRequest, sender: chrome.runtime.Messag
     }
     return { saved };
   }
-  if (sender.url !== chrome.runtime.getURL('popup.html')) return null;
+  if (sender.url === chrome.runtime.getURL('launcher.html')) {
+    const tab = sender.tab;
+    if (!tab || !validTab(tab) || !sender.frameId || !sender.documentId) return null;
+    const key = launcherKey(tab.id);
+    if ((await chrome.storage.session.get(key))[key] !== sender.documentId) return null;
+    if (message.type === 'save-current' && message.target.tabId !== tab.id) return null;
+    if (message.type === 'save-pending' && message.tabId !== tab.id) return null;
+  } else if (sender.url !== chrome.runtime.getURL('popup.html')) return null;
   if (message.type === 'save-edit') return { saved: await changeSaved(message.ref, message.change) };
   if (message.type === 'save-current') {
     const tab = await chrome.tabs.get(message.target.tabId);
@@ -146,10 +154,10 @@ export function installSaveActions() {
     }));
     return true;
   });
-  chrome.tabs.onRemoved.addListener(tabId => { void chrome.storage.session.remove([receiptKey(tabId), chatKey(tabId)]); });
+  chrome.tabs.onRemoved.addListener(tabId => { void chrome.storage.session.remove([receiptKey(tabId), chatKey(tabId), launcherKey(tabId)]); });
   chrome.tabs.onUpdated.addListener((tabId, change) => {
     if (change.status !== 'loading' && !change.url) return;
-    void chrome.storage.session.remove(chatKey(tabId));
+    void chrome.storage.session.remove([chatKey(tabId), launcherKey(tabId)]);
     void getReceipt(tabId).then(async entry => {
       if (!entry) return;
       await chrome.storage.session.remove(receiptKey(tabId));

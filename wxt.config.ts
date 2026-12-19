@@ -12,6 +12,10 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   entrypointsDir: 'v2/entrypoints',
   hooks: {
+    // WXT 默认绑定 popup.html 会吃掉工具栏点击和 _execute_action，改由后台按页分流。
+    'build:manifestGenerated': (_, manifest) => {
+      if (manifest.action) delete manifest.action.default_popup;
+    },
     // 解压包同路径覆盖后，Chromium 冷启动可能继续运行缓存的同名旧后台。
     'entrypoints:resolved': (wxt, entries) => {
       if (wxt.config.command !== 'build') return;
@@ -44,8 +48,8 @@ export default defineConfig({
     // VisitItem.isLocal 从 Chrome 115 才能区分本机与跨设备访问。
     minimum_chrome_version: '115',
     permissions: ['bookmarks', 'tabs', 'storage', 'favicon', 'scripting', 'alarms', 'activeTab', 'contextMenus'],
-    // 只公开空的提示外壳。真实书签和用途必须通过后台校验本次操作后读取。
-    web_accessible_resources: [{ resources: ['save.html'], matches: ['http://*/*', 'https://*/*'] }],
+    // 只公开待验证的两个空壳，不开放原生 popup 和设置页。
+    web_accessible_resources: [{ resources: ['save.html', 'launcher.html'], matches: ['http://*/*', 'https://*/*'] }],
     optional_permissions: ['history'],
     optional_host_permissions: ['http://*/*', 'https://*/*'],
     action: { default_title: 'Siftmark', default_icon: extensionIcons },

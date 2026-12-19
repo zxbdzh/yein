@@ -6,11 +6,12 @@ test('starts the search action with no default page access, history or legacy jo
   const manifest = await popup.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.background).toMatchObject({ service_worker: `background-${manifest.version}.js` });
   expect((await popup.evaluate(() => chrome.permissions.getAll())).origins).toEqual([]);
-  expect(manifest.action?.default_popup).toBe('popup.html');
+  // 动作由后台处理；只有浏览器受限页才临时挂上原生弹窗。
+  expect(manifest.action?.default_popup).toBeFalsy();
   expect(manifest.commands?._execute_action?.suggested_key?.default).toBe('Ctrl+Shift+K');
   expect(manifest.commands?.['save-current-page']?.suggested_key?.default).toBe('Ctrl+Shift+S');
   expect(manifest.permissions).toEqual(expect.arrayContaining(['activeTab', 'contextMenus']));
-  expect(manifest.web_accessible_resources?.flatMap(item => typeof item === 'string' ? item : item.resources)).toEqual(['save.html']);
+  expect(manifest.web_accessible_resources?.flatMap(item => typeof item === 'string' ? item : item.resources)).toEqual(['save.html', 'launcher.html']);
   expect(manifest.optional_permissions).toContain('history');
   expect(manifest.host_permissions ?? []).toEqual([]);
   expect(manifest.content_scripts ?? []).toEqual([]);
