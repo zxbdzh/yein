@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import type { CatalogProvider, KnownModel, ModelProbe, ModelSettings } from './types';
 import { watchLibrary } from './library';
 import { SAVE_CURRENT_PAGE_COMMAND } from '../platform/chrome/commands';
 import { modelConfigured } from './settings';
@@ -80,3 +81,12 @@ export function watchPopup(emit: (state: PopupState) => void): () => void {
     stop();
   };
 }
+
+// 设置页改造的六个入口。占位只供前端并行开发时通过类型检查，后台分支会整体替换。
+export async function probeModel(input: ModelSettings): Promise<ModelProbe> { void input; throw new Error('未实现'); }
+export async function loadCatalog(): Promise<CatalogProvider[]> { throw new Error('未实现'); }
+export function matchProvider(endpoint: string, providers: CatalogProvider[]): CatalogProvider | undefined { void endpoint; void providers; return undefined; }
+export async function listEndpointModels(): Promise<string[]> { throw new Error('未实现'); }
+export async function releaseUnusedModelOrigins(): Promise<void> { /* 占位 */ }
+export async function readShortcuts(): Promise<{ popup: string; save: string }> { return { popup: '', save: '' }; }
+export type { CatalogProvider, KnownModel, ModelProbe };
