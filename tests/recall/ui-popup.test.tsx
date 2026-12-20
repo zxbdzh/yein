@@ -470,4 +470,29 @@ describe('2.0 搜索弹窗', () => {
     expect(screen.queryByText('工具')).not.toBeInTheDocument();
     expect(search).toHaveValue('抠图');
   });
+
+  it('滚远后带焦点的行被换出绘制范围时先移走焦点，留在范围内时不动', () => {
+    const many: RecallPage[] = Array.from({ length: 120 }, (_, n) => ({
+      url: `https://example.test/${n}`, title: `测试项 ${n}`, bookmarked: true, history: false, lastSeen: now - n
+    }));
+    vi.mocked(client.search).mockImplementation((_state, query) => (query ? many : pages.filter((page) => page.tabId !== undefined)));
+    render(<App />);
+    fireEvent.change(screen.getByRole('textbox', { name: '搜索' }), { target: { value: '测试项' } });
+
+    const expand = screen.getAllByRole('button', { name: '展开详情' })[39]!;
+    const body = expand.closest('.body')!;
+    const onBlur = vi.fn();
+    expand.addEventListener('blur', onBlur);
+    expand.focus();
+
+    // 视口刚越过绘制范围下沿：焦点行还在新范围内。
+    Object.defineProperty(body, 'scrollTop', { value: 40 * 54 + 10, configurable: true });
+    fireEvent.scroll(body);
+    expect(onBlur).not.toHaveBeenCalled();
+
+    // 视口滚到很远：焦点行被换出，先移走焦点。
+    Object.defineProperty(body, 'scrollTop', { value: 90 * 54 + 10, configurable: true });
+    fireEvent.scroll(body);
+    expect(onBlur).toHaveBeenCalledOnce();
+  });
 });

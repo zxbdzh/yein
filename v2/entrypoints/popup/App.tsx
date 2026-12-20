@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { pagePurpose } from '../../../src/recall/search';
 import type { KeyboardEvent, UIEvent } from 'react';
 import { AppWindow, Bookmark, ChevronDown, Clock3, CornerDownLeft, Ellipsis, History, Pencil, Search, Settings, Sparkles, X } from 'lucide-react';
@@ -150,6 +150,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   const [anchor, setAnchor] = useState<string>();
   const [expanded, setExpanded] = useState<string>();
   const [start, setStart] = useState(0);
+  const [extra, setExtra] = useState(0);
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState<SaveTarget>();
   const [saving, setSaving] = useState(false);
@@ -237,6 +238,9 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   const active = !pages.length ? 0 : anchored >= 0 ? anchored : Math.min(selected, pages.length - 1);
   const first = Math.max(0, Math.min(start, pages.length - PAGE_SIZE));
   const shown = useMemo(() => pages.slice(first, first + PAGE_SIZE), [pages, first]);
+  const openIndex = expanded ? pages.findIndex(page => page.url === expanded) : -1;
+  // 展开的详情比一行高：占位和滚动定位都要算进去，否则它离开绘制范围时列表会跳。
+  const offsetOf = useCallback((index: number) => index * ROW_HEIGHT + (openIndex >= 0 && index > openIndex ? extra : 0), [openIndex, extra]);
   const words = useMemo(
     () => [text, ...text.split(/\s+/), ...(localTerms ?? []), ...(modelTerms ?? [])].filter(Boolean),
     [text, localTerms, modelTerms]
@@ -251,15 +255,21 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
     if (!row) {
       // 后到的历史可能把选中网址推到绘制范围外，同时移动视口和绘制起点。
       setStart(Math.max(0, active - OVERSCAN));
-      body.scrollTop = active * ROW_HEIGHT;
+      body.scrollTop = offsetOf(active);
     } else if (byKeyboard.current) {
       row.scrollIntoView?.({ block: 'nearest' });
     }
-  }, [active, anchor, expanded]);
+  }, [active, anchor, expanded, offsetOf]);
 
+  // 没有入场动画时不会触发 animationend，展开后直接量一次。
+  useLayoutEffect(() => {
+    const more = bodyRef.current?.querySelector('.row.is-open .more');
+    setExtra(more ? more.getBoundingClientRect().height : 0);
+  }, [expanded, pages]);
   function select(index: number) {
     setClosing(undefined);
     setExpanded(undefined);
+    setExtra(0);
     setSelected(index);
     setAnchor(pages[index]?.url);
   }
@@ -267,6 +277,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   function resetSelection() {
     setClosing(undefined);
     setExpanded(undefined);
+    setExtra(0);
     byKeyboard.current = false;
     setSelected(0);
     setAnchor(undefined);
@@ -314,6 +325,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
     // 退场内容不再参与交互；换行或重新展开可立即打断。
     if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) setClosing(expanded);
     setExpanded(undefined);
+    setExtra(0);
   }
 
   function toggleLocal() {
@@ -442,9 +454,19 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   }
   function onScroll(event: UIEvent<HTMLDivElement>) {
     const element = event.currentTarget;
-    const top = Math.floor(element.scrollTop / ROW_HEIGHT);
+    const scrollTop = element.scrollTop;
+    // 展开行已在视口上方时，滚动位置要先扣掉它多出的高度才对应到行号。
+    const top = Math.floor((scrollTop - (openIndex >= 0 && scrollTop >= offsetOf(openIndex + 1) ? extra : 0)) / ROW_HEIGHT);
     if (top < first + 4 || top > first + PAGE_SIZE - OVERSCAN) {
-      setStart(Math.max(0, top - OVERSCAN));
+      const next = Math.max(0, top - OVERSCAN);
+      // 滚远后带焦点的行会被换出绘制范围；浏览器移除焦点元素时会按它旧位置往回拨 scrollTop，末尾几行被藏住，先主动移走焦点。
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) {
+        const row = active.closest('.row');
+        const index = row?.parentElement ? first + Array.prototype.indexOf.call(row.parentElement.children, row) : -1;
+        if (index >= 0 && (index < next || index >= next + PAGE_SIZE)) active.blur();
+      }
+      setStart(next);
     }
   }
 
@@ -571,8 +593,8 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
       <div className="body" ref={bodyRef} onScroll={onScroll}>
         {shown.length > 0 ? (
           <ul className="list" style={{
-            paddingTop: first * ROW_HEIGHT,
-            paddingBottom: (pages.length - first - shown.length) * ROW_HEIGHT
+            paddingTop: offsetOf(first),
+            paddingBottom: (pages.length - first - shown.length) * ROW_HEIGHT + (openIndex >= first + shown.length ? extra : 0)
           }}>
             {shown.map((page, offset) => {
               const index = first + offset;
@@ -630,6 +652,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
                   {(isOpen || closing === page.url) && (
                     <div className="more" aria-hidden={!isOpen} onAnimationEnd={event => {
                       if (!isOpen) setClosing(undefined);
+                      if (isOpen) setExtra(event.currentTarget.getBoundingClientRect().height);
                       else if (byKeyboard.current) event.currentTarget.closest('li')?.scrollIntoView?.({ block: 'nearest' });
                     }}>
                       <div>
