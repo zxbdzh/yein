@@ -220,6 +220,17 @@ describe('2.0 设置页', () => {
     expect(screen.getByLabelText('模型名称')).toHaveValue('draft-model');
   });
 
+
+
+  it('首次读取设置晚到时不覆盖已输入的排除网站', async () => {
+    let release!: (value: Awaited<ReturnType<typeof settings>>) => void;
+    vi.mocked(client.getSettings).mockReturnValue(new Promise(resolve => { release = resolve; }));
+    render(<App />);
+    openSection('本机简述');
+    fireEvent.change(screen.getByLabelText('排除的网站（每行一个域名）'), { target: { value: 'draft.com' } });
+    await act(async () => { release(settings()); });
+    expect(screen.getByLabelText('排除的网站（每行一个域名）')).toHaveValue('draft.com');
+  });
   it('切回设置页时按实际权限同步', async () => {
     render(<App />);
     openSection('浏览历史');

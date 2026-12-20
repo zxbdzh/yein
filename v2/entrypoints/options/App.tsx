@@ -65,6 +65,7 @@ export default function App() {
   const [notice, showNotice] = useState<{ area: string; message: string }>();
   const shown = useRef({ history: false, summary: false });
   const mounted = useRef(true);
+  const excludedEdited = useRef(false);
   const modelInput = useRef<HTMLInputElement>(null);
   const pickerToggle = useRef<HTMLButtonElement>(null);
   const manualToggle = useRef<HTMLButtonElement>(null);
@@ -98,7 +99,7 @@ export default function App() {
     void getSettings()
       .then((settings) => {
         if (!mounted.current) return;
-        setExcluded(settings.summary.excludedDomains.join('\n'));
+        if (!excludedEdited.current) setExcluded(settings.summary.excludedDomains.join('\n'));
         setSavedExcluded(settings.summary.excludedDomains.length);
         if (!draftVersion.current) setModel(settings.model);
         // 开关和模型授权只在自己操作之前可信，避免覆盖更新的结果。
@@ -415,7 +416,10 @@ export default function App() {
               为看满 10 秒的普通页面保留短简介
             </label>
             <label className="exclude-label" htmlFor="excluded">排除的网站（每行一个域名）</label>
-            <textarea id="excluded" value={excluded} onChange={event => setExcluded(event.target.value)} />
+            <textarea id="excluded" value={excluded} onChange={event => {
+              excludedEdited.current = true;
+              setExcluded(event.target.value);
+            }} />
             <div className="actions">
               <button type="button" className="primary" onClick={() => void saveSummarySettings(summaryEnabled)}>
                 保存排除网站
