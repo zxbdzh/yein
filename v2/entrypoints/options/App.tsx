@@ -370,7 +370,7 @@ export default function App() {
     <main className="page">
       <header className="hd">
         <img src="/icons/siftmark-48.png" width="28" height="28" alt="" />
-        <h1>页引 · PageCue 设置</h1>
+        <h1>页引 设置</h1>
         <span className="ver">{appVersion}</span>
       </header>
 

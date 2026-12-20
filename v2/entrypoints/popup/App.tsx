@@ -486,7 +486,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   );
 
   return (
-    <section className="popup" role="dialog" aria-modal={onDismiss ? true : undefined} aria-label="页引 · PageCue 搜索" onKeyDown={onKeyDown}>
+    <section className="popup" role="dialog" aria-modal={onDismiss ? true : undefined} aria-label="页引 搜索" onKeyDown={onKeyDown}>
       <header className="hd">
         <div className="field">
           <Search aria-hidden="true" />
@@ -700,7 +700,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
 
       <footer className="ft">
         <div className="keys">
-          <img src="/icons/siftmark-32.png" alt="页引 · PageCue" width="18" height="18" />
+          <img src="/icons/siftmark-32.png" alt="页引" width="18" height="18" />
           {current && <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>}
           {current && <span>{expanded ? <><kbd>←</kbd>收起</> : <><kbd>→</kbd>详情</>}</span>}
           {text && <span><kbd>Esc</kbd>清空</span>}

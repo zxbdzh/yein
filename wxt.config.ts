@@ -52,7 +52,7 @@ export default defineConfig({
     web_accessible_resources: [{ resources: ['save.html', 'launcher.html'], matches: ['http://*/*', 'https://*/*'] }],
     optional_permissions: ['history'],
     optional_host_permissions: ['http://*/*', 'https://*/*'],
-    action: { default_title: '页引 · PageCue 搜索', default_icon: extensionIcons },
+    action: { default_title: '页引 搜索', default_icon: extensionIcons },
     commands: {
       'open-search': {
         suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' },
