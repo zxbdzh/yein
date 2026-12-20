@@ -17,16 +17,19 @@ export function showLauncher(url: string, frameUrl: string, token: string, stamp
     delete scope.pageCueStamp;
     if (live) return Promise.resolve(true);
   }
-  // 旧版本或上一轮实例可能残留的层：铺满窗口的固定层（内联样式同签名），保证页面上只有接下来这一层。
+  // 旧版本或上一轮实例可能残留的层：带本扩展标记的直接认；其余只认旧版写死的内联样式（铺满四边 + 最高层级 + 那一档遮罩色）。
+  // 浏览器读回 style.cssText 时会把 all 展开成上百条长属性，按「all: initial」认不出来，所以按这几个具体属性认。
   for (const node of [...document.documentElement.children]) {
     const style = (node as HTMLElement).style;
-    if (style?.position === 'fixed' && style.top === '0px' && style.left === '0px'
-      && (style.zIndex === 'initial' || style.zIndex === '2147483647')) node.remove();
+    if (node.hasAttribute('data-pagecue')
+      || (style.position === 'fixed' && style.top === '0px' && style.right === '0px' && style.bottom === '0px' && style.left === '0px'
+        && style.zIndex === '2147483647' && style.backgroundColor === 'rgba(17, 28, 48, 0.1)')) node.remove();
   }
   scope.pageCueTriggeredAt = now;
   return new Promise(resolve => {
     const previous = document.activeElement as HTMLElement | null;
     const host = document.createElement('div');
+    host.setAttribute('data-pagecue', '');
     const frame = document.createElement('iframe');
     const { port1, port2 } = new MessageChannel();
     const timer = setTimeout(() => close(false), 2500);
