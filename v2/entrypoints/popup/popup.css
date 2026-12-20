@@ -76,12 +76,12 @@ mark { background: var(--hit-bg); color: var(--accent-ink); border-radius: 3px; 
 .empty { text-align: center; padding: 26px 15px 32px; overflow-wrap: anywhere; }
 .e1 { font-weight: 600; font-size: 14px; }
 .e2 { color: var(--fg3); margin-top: 6px; }
-.note { margin: 0; padding: 6px 18px; background: var(--sel); overflow-wrap: anywhere; font-size: 12px; }
+.note { margin: 0 10px 6px; padding: 6px 12px; border-radius: 10px; background: var(--sel); overflow-wrap: anywhere; font-size: 12px; }
 .ft, .keys, .keys span, .sum { display: flex; align-items: center; }
 .ft { height: 42px; justify-content: space-between; gap: 10px; padding: 0 15px 0 18px; color: var(--fg2); font-size: 12px; background: var(--bg); }
 .keys { gap: 14px; }
 .keys span, .sum { gap: 4px; white-space: nowrap; }
-kbd { display: inline-grid; place-items: center; min-width: 17px; padding: 0 4px; height: 19px; font: 11px var(--sans); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--field); }
+kbd { display: inline-grid; place-items: center; min-width: 17px; padding: 0 4px; height: 19px; font: 11px var(--sans); border: 1px solid color-mix(in srgb, var(--fg3) 45%, var(--line)); border-bottom-width: 2px; border-radius: 4px; background: var(--field); }
 .go { color: var(--fg); font-size: 12px; font-weight: 600; padding: 0 5px; gap: 9px; }
 .go .lucide { color: var(--on-accent); background: var(--accent); width: 24px; height: 19px; padding: 3px; border-radius: 5px; stroke-width: 2.2; }
 /* 展开整理时让结果列表让出高度，不能把用途框和移动按钮挤出可见区。 */
