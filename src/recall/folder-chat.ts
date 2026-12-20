@@ -2,7 +2,7 @@ import { isSummaryUrlAllowed } from './capture';
 import type { FolderQuery } from './folder-query';
 import { modelOrigin, requestFolder } from './model';
 import { availableFolders, editSaved, readSaved } from './quick-save';
-import { questionLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
+import { contentLimit, questionLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
 import { readModel } from './settings';
 import { readSummarySettings } from './summaries';
 
@@ -57,15 +57,24 @@ export async function beginChat(saved: SavedBookmark, tab: Source): Promise<Save
   }
 }
 
-// 只读当前页自身声明的简介。标题能说明用途时不取简介，不读取正文或表单值。
-function pageIntro(url: string, includeDescription: boolean) {
+// 只读当前页自身声明的简介和正文节选：标题能说明用途时不取简介，首次推荐才取正文，不读表单值。
+function pageIntro(url: string, includeDescription: boolean, includeContent: boolean) {
   // 论坛等页面常带着没显示出来的登录框，不能因此当成登录页；只有实际渲染出来的敏感输入框才算。
   const sensitive = [...document.querySelectorAll('input[type="password"],[autocomplete="one-time-code"],[autocomplete^="cc-"]')]
     .some(field => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
   if (document.URL !== url) return 'moved';
   if (sensitive) return 'form';
-  if (!includeDescription) return '';
-  return document.querySelector<HTMLMetaElement>('meta[name="description"],meta[property="og:description"]')?.content.slice(0, 480) ?? '';
+  const description = includeDescription
+    ? document.querySelector<HTMLMetaElement>('meta[name="description"],meta[property="og:description"]')?.content.slice(0, 480) ?? ''
+    : '';
+  let content = '';
+  if (includeContent) {
+    // 克隆后去掉脚本、表单控件和样式，只留可见文字，避免把输入框里的值发出去。
+    const copy = document.body?.cloneNode(true) as HTMLElement | undefined;
+    copy?.querySelectorAll('script,style,noscript,template,form,input,textarea,select,button,svg,iframe').forEach(node => node.remove());
+    content = (copy?.innerText ?? '').replace(/\s+/g, ' ').trim();
+  }
+  return { description, content };
 }
 
 function plain(text: string, limit = 240) {
@@ -73,7 +82,7 @@ function plain(text: string, limit = 240) {
     .replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, limit);
 }
 
-async function pageFields(tab: Source, url: string, tabId: number) {
+async function pageFields(tab: Source, url: string, tabId: number, includeContent: boolean) {
   // 右键收藏未打开的链接时，宿主页的标题和简介与目标无关，也不主动访问目标。
   if (tab.url !== url) return { title: '' };
   const title = plain(tab.title ?? '');
@@ -82,12 +91,14 @@ async function pageFields(tab: Source, url: string, tabId: number) {
   }
   const brief = title.length < 18 || /^(?:首页|主页|home|welcome|untitled)\b/iu.test(title);
   const [frame] = await chrome.scripting.executeScript({
-    target: { tabId }, func: pageIntro, args: [url, brief]
+    target: { tabId }, func: pageIntro, args: [url, brief, includeContent]
   }).catch(() => []);
   if (frame?.result === 'moved') throw new Error(movedUnavailable);
   if (frame?.result === 'form') throw new Error(formUnavailable);
-  const description = brief && frame?.result ? plain(frame.result) : '';
-  return { title, ...(description ? { description } : {}) };
+  const result = frame?.result as { description?: unknown; content?: unknown } | undefined;
+  const description = typeof result?.description === 'string' ? plain(result.description) : '';
+  const content = includeContent && typeof result?.content === 'string' ? plain(result.content, contentLimit) : '';
+  return { title, ...(description ? { description } : {}), ...(content ? { content } : {}) };
 }
 
 async function candidates(text: string) {
@@ -150,7 +161,7 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
     if (change.ask.trim() && !question) throw new Error('请用文字说明想怎么分类');
     const [tab, saved] = await Promise.all([chrome.tabs.get(tabId), readSaved(ref)]);
     if (!tab.active || tab.incognito || tab.pendingUrl || tab.url !== chat.source || !await allowed(ref.url)) throw new Error(expired);
-    const page = await pageFields(tab, ref.url, tabId);
+    const page = await pageFields(tab, ref.url, tabId, chat.turns.length === 0);
     const folders = await candidates([question, ...chat.turns.map(turn => turn.question), page.title, page.description].join(' '));
     if (!folders.length) throw new Error('尚无可推荐的自建目录，书签已保留');
     const settings = await authorizedModel(chat);

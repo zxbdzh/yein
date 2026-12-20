@@ -46,7 +46,7 @@ beforeEach(async () => {
     storage: { session }
   });
   contains.mockResolvedValue(true);
-  executeScript.mockResolvedValue([{ result: '桌面远控简介' }]);
+  executeScript.mockResolvedValue([{ result: { description: '桌面远控简介', content: '正文节选：本地远控工具对比' } }]);
   await saveModel(model);
   saved = await quickSave(tab);
 });
@@ -117,10 +117,22 @@ it('短标题可附网页简介，重新命名过的目标目录不能静默接�
   const session = ai!.session!;
   ask.mockResolvedValueOnce({ folder: '其他书签 / 远程控制', reply: '放到远程控制' });
   await respondToChat(ref, { session, ask: '' });
-  expect(ask.mock.calls[0]?.[1].description).toBe('桌面远控简介');
+  expect(ask.mock.calls[0]?.[1]).toMatchObject({ description: '桌面远控简介', content: '正文节选：本地远控工具对比' });
   tool.title = '別的资料';
   await expect(respondToChat(ref, { session, moveTo: '5' })).rejects.toThrow();
   expect(move).not.toHaveBeenCalled();
+});
+
+it('正文节选只在首次推荐发送，追问不再重复上传，超长截到上限', async () => {
+  const { ai } = await beginChat(saved, tab);
+  const session = ai!.session!;
+  executeScript.mockResolvedValueOnce([{ result: { content: 'x'.repeat(3000) } }]);
+  ask.mockResolvedValueOnce({ folder: null, reply: '想收藏哪方面？' })
+    .mockResolvedValueOnce({ folder: '其他书签 / 远程控制', reply: '按远程控制分更合适' });
+  await respondToChat(ref, { session, ask: '' });
+  expect(ask.mock.calls[0]?.[1].content).toHaveLength(2000);
+  await respondToChat(ref, { session, ask: '按远程控制分' });
+  expect(ask.mock.calls[1]?.[1].content).toBeUndefined();
 });
 
 it('用户切换模型后不把上一轮对话发送给新地址', async () => {
@@ -143,7 +155,7 @@ it('敏感表单不发请求，简介中出现的完整链接和手写用途都�
   executeScript.mockResolvedValueOnce([{ result: 'moved' }]);
   await expect(respondToChat(ref, { session, ask: '' })).rejects.toThrow('网页地址变了');
   expect(ask).not.toHaveBeenCalled();
-  executeScript.mockResolvedValueOnce([{ result: '异地远控 https://hidden.test/secret?q=private' }]);
+  executeScript.mockResolvedValueOnce([{ result: { description: '异地远控 https://hidden.test/secret?q=private', content: '正文提到 hidden.test' } }]);
   ask.mockResolvedValueOnce({ folder: '其他书签 / 远程控制', reply: '按远控收好更容易找' });
   await respondToChat(ref, { session, ask: '' });
   expect(ask.mock.calls[0]?.[1].description).toBe('异地远控');

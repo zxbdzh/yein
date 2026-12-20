@@ -15,4 +15,6 @@ export interface SavedBookmark {
 export type BookmarkRef = Pick<SavedBookmark, 'id' | 'url' | 'parentId'>;
 export type SaveChange = { purpose: string } | { moveTo: string; path: string } | { moveTo: string; session: string } | { ask: string; session: string };
 export const questionLimit = 300;
+/** 首次推荐附带网页正文节选的上限，只发给用户自己配置的模型。 */
+export const contentLimit = 2000;
 export const purposeLimit = 160;

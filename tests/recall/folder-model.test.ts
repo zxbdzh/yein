@@ -81,6 +81,16 @@ describe('recall requestFolder', () => {
     expect(init?.signal?.aborted).toBe(true);
   });
 
+  it('sends the page excerpt when present and rejects one over the limit', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: '适合工具目录。' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await requestFolder(settings, { ...input, content: '页面正文节选' });
+    expect(bodyOf(fetchMock).messages[1]?.content).toContain('页面正文节选');
+    fetchMock.mockClear();
+    await expect(requestFolder(settings, { ...input, content: 'x'.repeat(2001) })).rejects.toThrow('收藏推荐输入无效');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('sends the output limit of the matched catalog entry', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: '适合工具目录。' }));
     vi.stubGlobal('fetch', fetchMock);
