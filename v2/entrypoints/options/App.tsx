@@ -530,7 +530,7 @@ export default function App() {
                   setConfirmDelete(false);
                   showNotice(undefined);
                 }} />收藏时让 AI 推荐目录</label>
-              <p className="hint">开启后，从插件收藏或点「已收藏」，会发送标题、域名、候选目录和必要的网页简介。追问附最近六轮对话。手写用途留在本机，点「移到」才移动。</p>
+              <p className="hint">开启后，从插件收藏或点「已收藏」，会发送标题、域名、候选目录、网页简介（标题说不清用途时才取）和网页正文开头 2000 字。追问附最近六轮对话，不再重发正文。手写用途留在本机，点「移到」才移动。</p>
             </div>
             <div className="actions">
               <button type="button" className="primary" disabled={saving || matching || confirmDelete} onClick={() => void saveModelSettings(model)}>
