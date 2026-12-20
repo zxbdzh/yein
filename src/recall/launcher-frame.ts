@@ -58,7 +58,8 @@ export function showLauncher(url: string, frameUrl: string, token: string, stamp
     window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', hide);
     // Ego 窗口里 <dialog> 顶层中的跨源 iframe 不上屏，改用最高层级固定层；尺寸和输入仍只在扩展内。
-    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;';
+    // 遮罩把后面的网页模糊掉；遮罩色保持不变，旧版残留层仍能按样式认出。
+    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;';
     frame.title = '页引 · PageCue 搜索';
     // Chromium 给两端配色方案不同的透明 iframe 补不透明底色，整页会被盖白；两端显式用宿主页正在用的那套方案。
     const declared = getComputedStyle(document.documentElement).colorScheme;
@@ -78,5 +79,7 @@ export function showLauncher(url: string, frameUrl: string, token: string, stamp
     };
     host.attachShadow({ mode: 'closed' }).append(frame);
     document.documentElement.append(host);
+    // 模糊层淡入，不突然弹出；系统关闭动效或没有动画接口时直接显示。
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) host.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   });
 }
