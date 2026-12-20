@@ -59,13 +59,10 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   const stage = useRef<HTMLDivElement>(null);
   const history = useRef<HTMLUListElement>(null);
   const [slow, setSlow] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [engaged, setEngaged] = useState(false);
   const [held, setHeld] = useState(false);
   const [incoming, setIncoming] = useState<SavedBookmark>();
   const guards = useRef(new Set<string>());
   const request = useRef(0);
-  const remaining = useRef(6500);
   const autoAsked = useRef(false);
   const editing = draft !== undefined;
   const ai = current.ai;
@@ -101,21 +98,6 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
     return () => window.clearTimeout(timer);
   }, [asking]);
 
-  // 只给角落提示倒计时。路过暂停、离开续读；键盘或主动编辑后常驻。
-  useEffect(() => {
-    if (moved) remaining.current = 2000;
-    else if (asking) remaining.current = 10_000;
-  }, [asking, moved]);
-  useEffect(() => {
-    if (!toast || hover || asking || incoming || busy || editing || question || failure || error
-      || (!moved && engaged)) return;
-    const start = Date.now();
-    const timer = window.setTimeout(onClose, remaining.current);
-    return () => {
-      window.clearTimeout(timer);
-      remaining.current -= Date.now() - start;
-    };
-  }, [toast, hover, asking, incoming, busy, editing, question, failure, error, moved, engaged, onClose]);
 
   useEffect(() => {
     if (!incoming || held || busy || moved) return;
@@ -249,9 +231,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   }
 
   return (
-    <div className={toast ? 'se se-toast' : 'se'} onKeyDown={onKeyDown}
-      onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}
-      onFocus={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onKeyDownCapture={() => setEngaged(true)}>
+    <div className={toast ? 'se se-toast' : 'se'} onKeyDown={onKeyDown}>
       <div className="se-head">
         <span className="se-state">
           <Check {...icon} />

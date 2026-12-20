@@ -440,7 +440,7 @@ describe('收藏编辑器', () => {
     expect(screen.getByRole('button', { name: '重试' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '去设置' })).toBeNull();
   });
-  it('提示等待和路过不消耗阅读时间，主动填写后不再自动关闭', async () => {
+  it('角落提示不再自动关闭，鼠标进出和长时间停留都不关，Esc 才关', async () => {
     vi.useFakeTimers();
     try {
       const onClose = vi.fn();
@@ -450,15 +450,13 @@ describe('收藏编辑器', () => {
       act(() => vi.advanceTimersByTime(15_000));
       expect(onClose).not.toHaveBeenCalled();
       await act(async () => release({ ...base, ai: { ...ready, reply: '按用途' } }));
-      act(() => vi.advanceTimersByTime(4000));
       const root = screen.getByText('按用途').closest('.se')!;
       fireEvent.pointerEnter(root);
-      act(() => vi.advanceTimersByTime(12000));
-      expect(onClose).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(12_000));
       fireEvent.pointerLeave(root);
-      act(() => vi.advanceTimersByTime(5900));
+      act(() => vi.advanceTimersByTime(60_000));
       expect(onClose).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(101));
+      fireEvent.keyDown(root, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });
