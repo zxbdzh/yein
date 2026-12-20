@@ -12,6 +12,10 @@ async function openEditor(token: string, channel: MessagePort) {
     void chrome.runtime.sendMessage({ type: 'save-receipt', token, dismiss: true }).catch(() => undefined);
     channel.postMessage(0);
   };
+  // 卡片出现时焦点还在网页上：宿主页按 Esc 会发来这条消息，按页内 Esc 同样的流程关闭。
+  window.addEventListener('message', event => {
+    if (event.source === parent && event.data === 'dismiss') close();
+  });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) close();
   });

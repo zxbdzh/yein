@@ -11,9 +11,14 @@ export function showSaveFrame(url: string, frameUrl: string, token: string): Pro
     function close() {
       clearTimeout(timeout);
       port1.close();
+      document.removeEventListener('keydown', onEscape);
       host.remove();
       delete scope.closeSiftmarkSave;
       resolve(false);
+    }
+    // 卡片出现时焦点还在网页上：宿主页按 Esc 也交给内嵌页按自己的流程关闭（撤回收据）。
+    function onEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) frame.contentWindow?.postMessage('dismiss', new URL(frameUrl).origin);
     }
     scope.closeSiftmarkSave = close;
     host.style.cssText = 'all: initial !important; position: fixed !important; right: 16px !important; bottom: 16px !important; z-index: 2147483647 !important;';
@@ -27,6 +32,7 @@ export function showSaveFrame(url: string, frameUrl: string, token: string): Pro
     port1.onmessage = ({ data }) => {
       if (!Number.isFinite(data) || data <= 0) return close();
       frame.style.height = `${Math.ceil(data)}px`;
+      document.addEventListener('keydown', onEscape);
       clearTimeout(timeout);
       resolve(true);
     };
