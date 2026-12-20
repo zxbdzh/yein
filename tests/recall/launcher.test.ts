@@ -43,6 +43,21 @@ it('only grants the current gesture once to its own embedded document on the sam
   expect(action.openPopup).not.toHaveBeenCalled();
 });
 
+it('keeps the first handshake valid when a second trigger arrives before it', async () => {
+  const { open, executeScript, action, claim } = setup();
+  // 第一次注入等第二次触发登记完再握手：按旧逻辑第二次会顶掉第一次的令牌，握手被拒后退回原生弹窗。
+  let secondStarted!: () => void;
+  const started = new Promise<void>(resolve => { secondStarted = resolve; });
+  let calls = 0;
+  executeScript.mockImplementation(async ({ args: [, , token] }) => {
+    if (++calls === 1) { await started; return [{ result: await claim(token) }]; }
+    secondStarted();
+    return [{ result: true }];
+  });
+  expect(await Promise.all([open(), open()])).toEqual([undefined, undefined]);
+  expect(action.openPopup).not.toHaveBeenCalled();
+});
+
 it('restores the native popup for a restricted page without leaving the next action bound to it', async () => {
   const { open, action, executeScript, tabs } = setup();
   const internal = { ...tab, url: 'chrome://settings/' };

@@ -1,7 +1,8 @@
 import { isWebUrl } from './bookmarks';
 import { showLauncher } from './launcher-frame';
 
-const pending = new Map<number, { url: string; token: string }>();
+// 一次按键在 Ego 里会触发两次命令：同一标签页的多次尝试按令牌并存，后一次不能顶掉前一次还在等握手的令牌。
+const pending = new Map<number, Map<string, string>>();
 export const launcherKey = (tabId: number) => `launcher:${tabId}`;
 // 同一次扩展实例共用的标记：页面里留下的层不是这一轮留下的，就当旧层清掉重开。
 const stamp = crypto.randomUUID();
@@ -14,11 +15,12 @@ function claim(token: string, sender: chrome.runtime.MessageSender, respond: (ok
     || !sender.documentId || !sender.frameId || !tab?.active || tab.incognito || tab.pendingUrl || tab.id === undefined) {
     return false;
   }
-  const attempt = pending.get(tab.id);
-  if (!attempt || attempt.token !== token || attempt.url !== tab.url) {
-    return false;
-  }
-  pending.delete(tab.id);
+  const attempts = pending.get(tab.id);
+  if (!attempts) return false;
+  const expected = attempts.get(token);
+  if (expected === undefined || expected !== tab.url) return false;
+  attempts.delete(token);
+  if (attempts.size === 0) pending.delete(tab.id);
   // Service Worker 可能休眠；后续收藏操作按文档 ID 复核，不依赖内存中的临时手势。
   void chrome.storage.session.set({ [launcherKey(tab.id)]: sender.documentId }).then(() => respond(true), () => respond(false));
   return true;
@@ -28,13 +30,16 @@ async function launch(tab: chrome.tabs.Tab) {
   const { id, url, windowId } = tab;
   if (id === undefined || tab.incognito) return;
   if (url && isWebUrl(url) && !tab.pendingUrl) {
-    const attempt = { url, token: crypto.randomUUID() };
-    pending.set(id, attempt);
+    const token = crypto.randomUUID();
+    const attempts = pending.get(id) ?? new Map();
+    pending.set(id, attempts);
+    attempts.set(token, url);
     const [frame] = await chrome.scripting.executeScript({
-      target: { tabId: id }, func: showLauncher, args: [url, chrome.runtime.getURL('launcher.html'), attempt.token, stamp]
+      target: { tabId: id }, func: showLauncher, args: [url, chrome.runtime.getURL('launcher.html'), token, stamp]
     }).catch(() => []);
-    if (pending.get(id) === attempt) pending.delete(id);
-    if (frame?.result || pending.has(id)) return;
+    attempts.delete(token);
+    if (attempts.size === 0) pending.delete(id);
+    if (frame?.result || attempts.size > 0) return;
   }
   // 设置页、扩展商店、禁止嵌入的网页：只临时为此标签绑定原生弹窗。
   const current = await chrome.tabs.get(id).catch(() => undefined);
