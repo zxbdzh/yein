@@ -1,6 +1,7 @@
-// @vitest-environment node
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { installLauncher } from '../../src/recall/launcher';
+import { showLauncher } from '../../src/recall/launcher-frame';
 
 const url = 'https://example.test/demo';
 const tab = { id: 4, url, active: true, windowId: 12 };
@@ -23,7 +24,10 @@ function setup() {
   });
   return { open, action, executeScript, sender, claim, tabs };
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it('only grants the current gesture once to its own embedded document on the same tab and page', async () => {
   const { open, executeScript, sender, action, claim } = setup();
@@ -56,6 +60,22 @@ it('keeps the first handshake valid when a second trigger arrives before it', as
   });
   expect(await Promise.all([open(), open()])).toEqual([undefined, undefined]);
   expect(action.openPopup).not.toHaveBeenCalled();
+});
+
+it('opens the native popup if the embedded search never acknowledges the action', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const { open, executeScript, action } = setup();
+  // 运行交给浏览器的真实函数；只模拟注入，不替页面预填「失败」的返回值。
+  executeScript.mockImplementation(async ({ func, args }: { func: typeof showLauncher; args: Parameters<typeof showLauncher> }) =>
+    [{ result: await func(...args) }]);
+  const pending = open({ ...tab, url: document.URL });
+  expect(document.querySelector('[data-pagecue]')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(3000);
+  await pending;
+  expect(document.querySelector('[data-pagecue]')).toBeNull();
+  expect(action.openPopup).toHaveBeenCalledTimes(1);
+  expect(action.openPopup).toHaveBeenCalledWith({ windowId: tab.windowId });
 });
 
 it('restores the native popup for a restricted page without leaving the next action bound to it', async () => {

@@ -1,7 +1,7 @@
 import { isWebUrl } from './bookmarks';
 import { showLauncher } from './launcher-frame';
 
-// 一次按键在 Ego 里会触发两次命令：同一标签页的多次尝试按令牌并存，后一次不能顶掉前一次还在等握手的令牌。
+// 同一标签页可能连续触发，后一次不能顶掉前一次尚未确认的令牌。
 const pending = new Map<number, Map<string, string>>();
 export const launcherKey = (tabId: number) => `launcher:${tabId}`;
 // 同一次扩展实例共用的标记：页面里留下的层不是这一轮留下的，就当旧层清掉重开。
@@ -39,7 +39,7 @@ async function launch(tab: chrome.tabs.Tab) {
     }).catch(() => []);
     attempts.delete(token);
     if (attempts.size === 0) pending.delete(id);
-    if (frame?.result || attempts.size > 0) return;
+    if (frame?.result === true || attempts.size > 0) return;
   }
   // 设置页、扩展商店、禁止嵌入的网页：只临时为此标签绑定原生弹窗。
   const current = await chrome.tabs.get(id).catch(() => undefined);
