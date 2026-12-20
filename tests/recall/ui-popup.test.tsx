@@ -419,7 +419,7 @@ describe('2.0 搜索弹窗', () => {
       { id: saved.id, url: saved.url, parentId: '3' },
       { purpose: '给商品图换白底' }
     );
-    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+    fireEvent.click(screen.getByRole('button', { name: '收起' }));
     expect(screen.getByRole('textbox', { name: '搜索' })).toHaveFocus();
   });
 

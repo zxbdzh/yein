@@ -583,6 +583,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
             key={saved.ai?.session ?? saved.id}
             saved={saved}
             onEdit={editSaved}
+            closeLabel="收起"
             onClose={() => {
               setSaved(undefined);
               inputRef.current?.focus();

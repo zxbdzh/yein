@@ -19,6 +19,8 @@ interface SaveEditorProps {
   onEdit: (change: SaveChange) => Promise<SavedBookmark>;
   onClose: () => void;
   toast?: boolean;
+  /** 嵌在搜索框里时用文字说明这个关闭只收起收藏区。 */
+  closeLabel?: string;
 }
 
 // 收藏的多半是当前网页，此时宿主页面就是目标；右键链接等其余情况显示标题，免得认错。
@@ -44,7 +46,7 @@ interface Turn {
   folder?: string;
 }
 
-export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditorProps) {
+export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }: SaveEditorProps) {
   const [current, setCurrent] = useState(saved);
   const [draft, setDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -63,6 +65,8 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   const [incoming, setIncoming] = useState<SavedBookmark>();
   const guards = useRef(new Set<string>());
   const request = useRef(0);
+  const purposeButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const autoAsked = useRef(false);
   const editing = draft !== undefined;
   const ai = current.ai;
@@ -98,6 +102,12 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
     return () => window.clearTimeout(timer);
   }, [asking]);
 
+  // 输入框卸载后焦点会掉到正文；收起后交还给同一行的用途按钮，键盘能接着操作。
+  useEffect(() => {
+    if (editing || !refocus.current) return;
+    refocus.current = false;
+    purposeButton.current?.focus();
+  }, [editing]);
 
   useEffect(() => {
     if (!incoming || held || busy || moved) return;
@@ -189,12 +199,16 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
   // 只有保存成功才收起输入框，失败或中途移动文件夹都留着草稿。
   async function commit(value: string) {
     if (value === current.purpose) {
-      setDraft(undefined);
+      closeDraft();
       return;
     }
-    if (await run({ purpose: value })) setDraft(undefined);
+    if (await run({ purpose: value })) closeDraft();
   }
 
+  function closeDraft() {
+    refocus.current = true;
+    setDraft(undefined);
+  }
   // 只有用户点按钮才移动；AI 给的推荐带上会话，本机推荐不带。
   function move() {
     if (!suggested || correcting || busy) return;
@@ -243,8 +257,9 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
             {current.title}
           </span>
         )}
-        <button type="button" className="se-close" aria-label="关闭" onClick={onClose}>
+        <button type="button" className="se-close" aria-label={closeLabel ? undefined : '关闭'} onClick={onClose}>
           <X {...icon} />
+          {closeLabel}
         </button>
       </div>
 
@@ -282,7 +297,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
 
           {!moved && ai?.status === 'off' && (
             <p className="se-note">
-              还没开启 AI 推荐。
+              <span className="se-text">还没开启 AI 推荐。</span>
               <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
                 <Settings {...icon} />
                 去设置
@@ -295,7 +310,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
           {canAsk && problem && (
             <p className="se-error" role="alert">
               <CircleAlert {...icon} />
-              {problem.text}
+              <span className="se-text">{problem.text}</span>
               {problem.action === 'settings'
                 ? <button type="button" className="se-btn" onClick={() => void chrome.runtime.openOptionsPage()}>
                   <Settings {...icon} />
@@ -349,7 +364,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
               <Check {...icon} />
               保存
             </button>
-            <button type="button" className="se-btn" onClick={() => setDraft(undefined)}>
+            <button type="button" className="se-btn" onClick={closeDraft}>
               <X {...icon} />
               取消
             </button>
@@ -361,7 +376,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false }: SaveEditor
                 {current.purpose}
               </span>
             )}
-            <button type="button" className="se-btn" onClick={() => setDraft(current.purpose)}>
+            <button type="button" className="se-btn" ref={purposeButton} onClick={() => setDraft(current.purpose)}>
               <PencilLine {...icon} />
               {current.purpose ? '改用途' : '补用途'}
             </button>

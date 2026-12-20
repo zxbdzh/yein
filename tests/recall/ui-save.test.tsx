@@ -74,6 +74,19 @@ describe('收藏编辑器', () => {
     expect(screen.queryByRole('textbox', { name: '用途' })).not.toBeInTheDocument();
   });
 
+  it('回车保存用途后焦点回到用途按钮，取消编辑也一样', async () => {
+    const { onEdit } = renderEditor();
+    onEdit.mockResolvedValue({ ...base, purpose: '写周报' });
+    fireEvent.click(screen.getByRole('button', { name: '补用途' }));
+    const input = screen.getByRole('textbox', { name: '用途' });
+    fireEvent.change(input, { target: { value: '写周报' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByRole('button', { name: '改用途' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '改用途' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.getByRole('button', { name: '改用途' })).toHaveFocus();
+  });
+
   it('输入法组字中的回车和 Esc 不动作，Esc 平时关闭编辑器', () => {
     const { onEdit, onClose } = renderEditor();
     fireEvent.click(screen.getByRole('button', { name: '补用途' }));

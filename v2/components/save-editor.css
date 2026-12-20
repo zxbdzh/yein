@@ -6,12 +6,22 @@
   gap: 9px;
   max-width: 100%;
   padding: 13px 15px;
+  position: relative;
   background: var(--field);
   color: var(--fg);
   font: 13px/19px var(--sans);
 }
 
-.se-toast { animation: se-arrive .18s var(--ease); }
+.se-toast { border-radius: 14px; animation: se-arrive .18s var(--ease); }
+/* 深色网页上卡片只靠底色分不出边：内嵌页自己知道主题，深色时补一圈细线。 */
+[data-theme="dark"] .se::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
 @keyframes se-arrive { from { opacity: .32; transform: translateY(4px); } }
 @keyframes se-update { from { opacity: 0; } }
 /* 说明区单独伸缩，底部按钮不参与插值；内容贴底，展开时从底边向上露出。空内容时只保留原本的一份间距。 */
@@ -248,6 +258,7 @@
 .se-btn:disabled {
   color: var(--fg3);
   cursor: default;
+  opacity: .65;
 }
 
 /* 主操作：通栏实心，目录名可换行，AI / 本机 标记靠右 */
@@ -332,14 +343,23 @@
   color: var(--fg2);
 }
 
-.se-error > .se-icon, .se-note > .se-icon {
-  margin-right: 4px;
-  vertical-align: -2px;
+.se-error > .se-icon {
+  margin-top: 2px;
+  align-self: flex-start;
 }
 
-.se-note .se-btn,
-.se-error .se-btn {
-  margin-left: 6px;
+/* 报错文字和操作按钮：文字放不下时整段占一行，按钮换到下一行，不再接在孤字后面。 */
+.se-error,
+.se-note:not(.se-wait) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.se-text {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* 窄提示把用途和动作分成两行，保留一整行给保存、取消和对话。 */
