@@ -38,6 +38,7 @@ it('only grants the current gesture once to its own embedded document on the sam
     return [{ result: true }];
   });
   await open();
+  expect(executeScript.mock.calls[0]![0].args[3]).toMatch(/^[0-9a-f-]{36}$/);
   expect(replies).toEqual([false, false, false, false, false, false, true, false]);
   expect(action.openPopup).not.toHaveBeenCalled();
 });
@@ -59,4 +60,13 @@ it('does not show an outdated popup after switching tabs during injection', asyn
   await open();
   expect(action.openPopup).not.toHaveBeenCalled();
   expect(tabs.create).not.toHaveBeenCalled();
+});
+
+it('falls back to the native popup when the page cannot host the launcher, even if its address changed', async () => {
+  const { open, action, executeScript, tabs } = setup();
+  executeScript.mockResolvedValue([{ result: false }]);
+  tabs.get.mockResolvedValue({ ...tab, url: url + '#moved' });
+  await open();
+  expect(action.openPopup).toHaveBeenCalledWith({ windowId: tab.windowId });
+  expect(action.setPopup.mock.calls).toEqual([[{ tabId: 4, popup: 'popup.html' }], [{ tabId: 4, popup: '' }]]);
 });

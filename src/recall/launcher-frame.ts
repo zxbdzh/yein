@@ -1,13 +1,27 @@
 // Chrome 在当前网页的隔离环境中序列化执行此函数，不能闭包引用扩展模块。
-export function showLauncher(url: string, frameUrl: string, token: string): Promise<boolean> {
-  const scope = window as Window & { closePageCue?: () => void; pageCueTriggeredAt?: number };
-  if (document.URL !== url || document.hidden) return Promise.resolve(true);
+export function showLauncher(url: string, frameUrl: string, token: string, stamp: string): Promise<boolean> {
+  const scope = window as Window & {
+    closePageCue?: () => void; pageCueTriggeredAt?: number; pageCueHost?: HTMLElement; pageCueStamp?: string;
+  };
+  // 页面已跳转或当前不可见：不在这里硬画，返回 false 让后台退回原生弹窗，不能按了没反应。
+  if (document.URL !== url || document.hidden) return Promise.resolve(false);
   const now = Date.now();
   if (scope.closePageCue) {
+    // 只有本次扩展实例留下的层才算「开着」；旧版本或重载前的层已经死了，清掉后直接重开，不浪费这次按键。
+    const live = scope.pageCueStamp === stamp && scope.pageCueHost?.isConnected === true;
     // 按住快捷键会重复触发：刚开或刚按过就忽略，间隔够长才收起；收起后随时可再开。
-    if (now - (scope.pageCueTriggeredAt ?? 0) < 1000) { scope.pageCueTriggeredAt = now; return Promise.resolve(true); }
-    scope.closePageCue();
-    return Promise.resolve(true);
+    if (live && now - (scope.pageCueTriggeredAt ?? 0) < 1000) { scope.pageCueTriggeredAt = now; return Promise.resolve(true); }
+    try { scope.closePageCue(); } catch { /* 旧层的关闭逻辑可能已失效，下面直接清扫 */ }
+    delete scope.closePageCue;
+    delete scope.pageCueHost;
+    delete scope.pageCueStamp;
+    if (live) return Promise.resolve(true);
+  }
+  // 旧版本或上一轮实例可能残留的层：铺满窗口的固定层（内联样式同签名），保证页面上只有接下来这一层。
+  for (const node of [...document.documentElement.children]) {
+    const style = (node as HTMLElement).style;
+    if (style?.position === 'fixed' && style.top === '0px' && style.left === '0px'
+      && (style.zIndex === 'initial' || style.zIndex === '2147483647')) node.remove();
   }
   scope.pageCueTriggeredAt = now;
   return new Promise(resolve => {
@@ -31,9 +45,13 @@ export function showLauncher(url: string, frameUrl: string, token: string): Prom
       // 固定层没有原生模态层的焦点归还，关闭后把焦点还给打开前的元素。
       if (previous?.isConnected) previous.focus({ preventScroll: true });
       delete scope.closePageCue;
+      delete scope.pageCueHost;
+      delete scope.pageCueStamp;
       resolve(handled);
     }
     scope.closePageCue = () => cleanup();
+    scope.pageCueHost = host;
+    scope.pageCueStamp = stamp;
     window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', hide);
     // Ego 窗口里 <dialog> 顶层中的跨源 iframe 不上屏，改用最高层级固定层；尺寸和输入仍只在扩展内。

@@ -3,6 +3,8 @@ import { showLauncher } from './launcher-frame';
 
 const pending = new Map<number, { url: string; token: string }>();
 export const launcherKey = (tabId: number) => `launcher:${tabId}`;
+// 同一次扩展实例共用的标记：页面里留下的层不是这一轮留下的，就当旧层清掉重开。
+const stamp = crypto.randomUUID();
 
 
 // 只给当前用户手势创建的那一个扩展文档放行，网页自行嵌入的空壳不能读取搜索来源。
@@ -29,14 +31,14 @@ async function launch(tab: chrome.tabs.Tab) {
     const attempt = { url, token: crypto.randomUUID() };
     pending.set(id, attempt);
     const [frame] = await chrome.scripting.executeScript({
-      target: { tabId: id }, func: showLauncher, args: [url, chrome.runtime.getURL('launcher.html'), attempt.token]
+      target: { tabId: id }, func: showLauncher, args: [url, chrome.runtime.getURL('launcher.html'), attempt.token, stamp]
     }).catch(() => []);
     if (pending.get(id) === attempt) pending.delete(id);
     if (frame?.result || pending.has(id)) return;
   }
   // 设置页、扩展商店、禁止嵌入的网页：只临时为此标签绑定原生弹窗。
   const current = await chrome.tabs.get(id).catch(() => undefined);
-  if (!current?.active || current.windowId !== windowId || current.url !== url) return;
+  if (!current?.active || current.windowId !== windowId) return;
   try {
     await chrome.action.setPopup({ tabId: id, popup: 'popup.html' });
     await chrome.action.openPopup({ windowId });
