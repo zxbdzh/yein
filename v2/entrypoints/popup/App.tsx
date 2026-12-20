@@ -57,7 +57,8 @@ function Favicon({ url }: { url: string }) {
       </span>
     );
   }
-  return <img className="fav" src={source} alt="" onError={() => setFailed(true)} />;
+  return <img className="fav" src={source} alt="" onError={() => setFailed(true)}
+    onLoad={event => { if (!event.currentTarget.naturalWidth) setFailed(true); }} />;
 }
 
 function dayStart(value: Date): number {
