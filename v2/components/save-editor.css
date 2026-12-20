@@ -205,6 +205,7 @@
 }
 
 .se-close {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -218,6 +219,20 @@
   background: none;
   color: var(--fg3);
   cursor: pointer;
+  cursor: pointer;
+}
+/* 外观不变，把 × 的可点区域扩到 32×32：按钮本身只有 24，鼠标和触屏都难点准。 */
+.se-close::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* 带文字时按内容撑开，否则文字会溢出 24px 的按钮框、压到标题上。 */
+.se-close.labeled {
+  width: auto;
+  gap: 4px;
+  padding: 0 6px;
 }
 
 .se-close:hover {

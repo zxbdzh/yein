@@ -257,7 +257,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
             {current.title}
           </span>
         )}
-        <button type="button" className="se-close" aria-label={closeLabel ? undefined : '关闭'} onClick={onClose}>
+        <button type="button" className={closeLabel ? 'se-close labeled' : 'se-close'} aria-label={closeLabel ? undefined : '关闭'} onClick={onClose}>
           <X {...icon} />
           {closeLabel}
         </button>
