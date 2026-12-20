@@ -55,11 +55,11 @@ export default defineConfig({
     action: { default_title: '页引 搜索', default_icon: extensionIcons },
     commands: {
       'open-search': {
-        suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' },
+        suggested_key: { default: 'Ctrl+Shift+Space', mac: 'Command+Shift+Space' },
         description: '唤起搜索'
       },
       'save-current-page': {
-        suggested_key: { default: 'Ctrl+Shift+S', mac: 'Command+Shift+S' },
+        suggested_key: { default: 'Ctrl+Shift+H', mac: 'Command+Shift+H' },
         description: '收藏当前网页'
       }
     },
