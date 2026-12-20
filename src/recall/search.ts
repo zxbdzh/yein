@@ -104,7 +104,7 @@ function pageFields(page: RecallPage): Field[] {
   try { decodedUrl = decodeURIComponent(page.url); } catch { /* 保留含无效转义的原网址。 */ }
   const fields: Field[] = [
     { text: normalize([page.title, ...(page.otherTitles ?? [])].join(' ')), weight: 12, intent: true },
-    { text: normalize(page.purpose ?? ''), weight: 10, intent: true },
+    { text: normalize([page.purpose, ...(page.otherPurposes ?? [])].join(' ')), weight: 10, intent: true },
     { text: normalize(page.description ?? ''), weight: 7 },
     { text: normalize(page.note ?? ''), weight: 6 },
     { text: normalize(`${page.url} ${decodedUrl}`), weight: 5, intent: true }

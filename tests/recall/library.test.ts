@@ -1,7 +1,10 @@
 // @vitest-environment node
+import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openPage, watchLibrary } from '../../src/recall/library';
 import { search } from '../../src/recall/search';
+import { savedPurposeKey } from '../../src/recall/bookmarks';
+import { privateValues } from '../../src/recall/private-store';
 import type { Library } from '../../src/recall/types';
 
 function event<T>() {
@@ -115,4 +118,17 @@ it('activates the original tab before its window and opens fresh if navigation i
   expect(tabs.create).toHaveBeenCalledTimes(2);
   expect(tabs.create).toHaveBeenCalledWith({ url, active: true });
   await expect(openPage({ ...target, url: 'javascript:void(0)' })).rejects.toThrow();
+});
+
+it('keeps the purpose written on each of two bookmarks sharing a URL', async () => {
+  await privateValues.bulkPut(['客户演示', '离线批量处理'], [savedPurposeKey('1', url), savedPurposeKey('2', url)]);
+  setup();
+  let state!: Library;
+  const stop = watchLibrary(value => { state = value; });
+  try {
+    await vi.waitFor(() => expect(state?.pages.find(p => p.url === url)).toMatchObject({
+      purpose: '离线批量处理', otherPurposes: ['客户演示']
+    }));
+    expect(search(state, '客户演示', 'all').map(p => p.url)).toEqual([url]);
+  } finally { stop(); await privateValues.clear(); }
 });

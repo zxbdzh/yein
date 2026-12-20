@@ -123,7 +123,7 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
 // 只在绘制的结果里比较原文，避免每次按方向键都分析整座书签库。
 function cluesFor(rows: RecallPage[], words: string[]) {
   const candidates = rows.map(page => {
-    const notes = [page.note, page.description, ...(page.otherTitles ?? [])]
+    const notes = [page.note, page.description, ...(page.otherTitles ?? []), ...(page.otherPurposes ?? [])]
       .flatMap(value => value?.split(/[。！？；\n]/u) ?? []).map(s => s.trim()).filter(s => s && s !== page.title);
     const hit = (s: string) => words.some(w => s.toLowerCase().includes(w.toLowerCase()));
     const purpose = pagePurpose(page);
@@ -131,7 +131,11 @@ function cluesFor(rows: RecallPage[], words: string[]) {
   });
   const counts = new Map<string, number>();
   for (const list of candidates) for (const s of new Set(list)) counts.set(s, (counts.get(s) ?? 0) + 1);
-  return rows.map((page, i) => page.hasSavedPurpose ? page.purpose : candidates[i]?.find(s => counts.get(s) === 1));
+  return rows.map((page, i) => {
+    // 同址另一条书签写下的用途也列出来，搜到它时看得到为什么命中。
+    const purposes = [page.hasSavedPurpose ? page.purpose : undefined, ...(page.otherPurposes ?? [])].filter(Boolean).join(' · ');
+    return purposes || candidates[i]?.find(s => counts.get(s) === 1);
+  });
 }
 
 export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
@@ -585,6 +589,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
                 ['标题', page.title],
                 ['网址', page.url],
                 ['用途', page.hasSavedPurpose || page.purpose !== page.description ? page.purpose : undefined],
+                ['其他用途', page.otherPurposes?.join(' · ')],
                 ['简介', page.description],
                 ['其他标题', page.otherTitles?.join(' · ')],
                 ['书签说明', page.note],

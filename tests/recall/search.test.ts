@@ -34,6 +34,13 @@ describe('recall search', () => {
     expect(search(library([source, page('配色工具'), page('压缩图片')]), query, 'all')).toEqual([source]);
   });
 
+
+  it('keeps the other purpose written for the same URL searchable', () => {
+    const source = page('演示工具', { purpose: '客户演示', hasSavedPurpose: true, otherPurposes: ['离线批量处理'] });
+    expect(search(library([source]), '离线批量处理', 'all')).toEqual([source]);
+    expect(search(library([source]), '客户演示', 'all')).toEqual([source]);
+  });
+
   it.each([
     ['抠图', 'danielgatis/rembg', '移除图片背景'],
     ['视频转文字', 'Video Transcription', '转录视频'],

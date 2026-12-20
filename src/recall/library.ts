@@ -31,8 +31,15 @@ export function watchLibrary(emit: (library: Library) => void): () => void {
       const title = previous.bookmarked ? previous.title : page.title;
       const otherTitles = new Set([...(previous.otherTitles ?? []), previous.title, page.title]);
       otherTitles.delete(title);
+      // 同一网址的两条书签各写了用途时都留着：后来的那条显示，之前的那条仍可搜索。
+      const otherPurposes = new Set([...(previous.otherPurposes ?? []), ...(page.otherPurposes ?? [])]);
+      if (previous.hasSavedPurpose && page.hasSavedPurpose && previous.purpose && previous.purpose !== page.purpose) {
+        otherPurposes.add(previous.purpose);
+      }
+      if (page.purpose) otherPurposes.delete(page.purpose);
       merged.set(page.url, {
         ...previous, ...page, title, otherTitles: [...otherTitles],
+        ...(otherPurposes.size ? { otherPurposes: [...otherPurposes] } : {}),
         // 同址旧书签可能只有自动简介，不能让它覆盖手写用途却沿用手写标记。
         ...(previous.hasSavedPurpose && !page.hasSavedPurpose ? { purpose: previous.purpose } : {}),
         bookmarked: previous.bookmarked || page.bookmarked,

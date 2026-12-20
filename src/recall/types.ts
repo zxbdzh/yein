@@ -17,6 +17,8 @@ export interface RecallPage {
   referrer?: string;
   note?: string;
   otherTitles?: string[];
+  /** 同址另一条书签写下的用途，合并后仍可搜索和查看。 */
+  otherPurposes?: string[];
 }
 
 export interface Library {
