@@ -565,7 +565,7 @@ export default function App() {
                 打开浏览器快捷键设置
               </button>
             </div>
-            <p className="hint">把唤起搜索的按键设为 Ctrl+Shift+K。已有的绑定不会被改动。</p>
+            <p className="hint">在「唤起搜索」一栏设按键。若原按键还绑在「激活扩展程序」，先解除旧绑定。</p>
           </section>
 
           <section hidden={section !== 'appearance'}>

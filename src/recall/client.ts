@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
 import type { CatalogMatch, CatalogProvider, KnownModel, ModelProbe, ModelSettings } from './types';
 import { watchLibrary } from './library';
-import { SAVE_CURRENT_PAGE_COMMAND } from '../platform/chrome/commands';
+import { OPEN_SEARCH_COMMAND, SAVE_CURRENT_PAGE_COMMAND } from '../platform/chrome/commands';
 import { modelConfigured } from './settings';
 import { endpointFor, modelOrigin, responsePayload, responseText } from './model';
 import { getSummaries } from './summaries';
@@ -329,7 +329,9 @@ export async function listEndpointModels(input: ModelSettings): Promise<string[]
 export async function readShortcuts(): Promise<{ popup: string; save: string }> {
   const commands = await chrome.commands.getAll();
   return {
-    popup: commands.find(command => command.name === '_execute_action')?.shortcut || '',
+    // 升级后浏览器可能只保留原来分配给工具栏动作的自定义键。
+    popup: commands.find(command => command.name === OPEN_SEARCH_COMMAND)?.shortcut
+      || commands.find(command => command.name === '_execute_action')?.shortcut || '',
     save: commands.find(command => command.name === SAVE_CURRENT_PAGE_COMMAND)?.shortcut || ''
   };
 }

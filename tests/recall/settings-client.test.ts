@@ -518,9 +518,9 @@ describe('client.readShortcuts', () => {
   it('returns effective bindings by command name, ignoring unrelated commands', async () => {
     commands.getAll.mockResolvedValue([
       { name: 'other', shortcut: 'Alt+O' }, { name: 'save-current-page', shortcut: 'Ctrl+Shift+S' },
-      { name: '_execute_action', shortcut: 'Alt+P' }
+      { name: '_execute_action', shortcut: 'Alt+P' }, { name: 'open-search', shortcut: 'Alt+Shift+K' }
     ]);
-    await expect(client.readShortcuts()).resolves.toEqual({ popup: 'Alt+P', save: 'Ctrl+Shift+S' });
+    await expect(client.readShortcuts()).resolves.toEqual({ popup: 'Alt+Shift+K', save: 'Ctrl+Shift+S' });
   });
   it('returns empty strings for missing commands or unbound shortcuts', async () => {
     await expect(client.readShortcuts()).resolves.toEqual({ popup: '', save: '' });

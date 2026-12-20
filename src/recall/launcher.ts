@@ -1,3 +1,4 @@
+import { OPEN_SEARCH_COMMAND } from '../platform/chrome/commands';
 import { isWebUrl } from './bookmarks';
 import { showLauncher } from './launcher-frame';
 
@@ -57,6 +58,12 @@ async function launch(tab: chrome.tabs.Tab) {
 
 export function installLauncher() {
   chrome.action.onClicked.addListener(launch);
+  // 快捷键不依赖工具栏动作。优先用按键发生时的标签，避免切窗后打开到别处。
+  chrome.commands.onCommand.addListener(async (command, tab) => {
+    if (command !== OPEN_SEARCH_COMMAND) return;
+    const target = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (target) await launch(target);
+  });
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message?.type !== 'open-launcher') return;
     if (claim(message.token, sender, respond)) return true;

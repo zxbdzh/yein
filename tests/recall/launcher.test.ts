@@ -6,13 +6,14 @@ import { showLauncher } from '../../src/recall/launcher-frame';
 const url = 'https://example.test/demo';
 const tab = { id: 4, url, active: true, windowId: 12 };
 function setup() {
-  const onMessage = vi.fn(), onClick = vi.fn();
+  const onMessage = vi.fn(), onClick = vi.fn(), onCommand = vi.fn();
   const getURL = (name: string) => 'chrome-extension://test/' + name;
   const action = { onClicked: { addListener: onClick }, openPopup: vi.fn(), setPopup: vi.fn(async () => {}) };
   const executeScript = vi.fn();
-  const tabs = { get: vi.fn(async () => tab), create: vi.fn() };
+  const tabs = { get: vi.fn(async () => tab), create: vi.fn(), query: vi.fn(async () => [tab]) };
   vi.stubGlobal('chrome', {
     runtime: { id: 'test', getURL, onMessage: { addListener: onMessage } }, action, tabs,
+    commands: { onCommand: { addListener: onCommand } },
     scripting: { executeScript }, storage: { session: { set: vi.fn(async () => {}) } }
   });
   installLauncher();
@@ -22,11 +23,30 @@ function setup() {
     const result = onMessage.mock.calls[0]![0]({ type: 'open-launcher', token }, from, resolve);
     if (result !== true) resolve(false);
   });
-  return { open, action, executeScript, sender, claim, tabs };
+  return { open, command: onCommand.mock.calls[0]?.[0], action, executeScript, sender, claim, tabs };
 }
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it('opens search on the command tab independently of toolbar clicks and ignores the save shortcut', async () => {
+  const { command, executeScript, tabs } = setup();
+  executeScript.mockResolvedValue([{ result: true }]);
+  await command('save-current-page', tab);
+  expect(executeScript).not.toHaveBeenCalled();
+  await command('open-search', { ...tab, id: 19 });
+  expect(tabs.query).not.toHaveBeenCalled();
+  expect(executeScript).toHaveBeenCalledTimes(1);
+  expect(executeScript.mock.calls[0]![0]).toMatchObject({ target: { tabId: 19 }, func: showLauncher });
+});
+
+it('uses the focused window only when the browser omits the command tab', async () => {
+  const { command, executeScript, tabs, action } = setup();
+  executeScript.mockResolvedValue([{ result: false }]);
+  await command('open-search');
+  expect(tabs.query).toHaveBeenCalledWith({ active: true, lastFocusedWindow: true });
+  expect(action.openPopup).toHaveBeenCalledWith({ windowId: tab.windowId });
 });
 
 it('only grants the current gesture once to its own embedded document on the same tab and page', async () => {

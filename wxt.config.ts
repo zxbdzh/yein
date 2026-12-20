@@ -54,7 +54,10 @@ export default defineConfig({
     optional_host_permissions: ['http://*/*', 'https://*/*'],
     action: { default_title: '页引 · PageCue 搜索', default_icon: extensionIcons },
     commands: {
-      _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
+      'open-search': {
+        suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' },
+        description: '唤起搜索'
+      },
       'save-current-page': {
         suggested_key: { default: 'Ctrl+Shift+S', mac: 'Command+Shift+S' },
         description: '收藏当前网页'

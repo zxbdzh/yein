@@ -8,7 +8,10 @@ test('starts the search action with no default page access, history or legacy jo
   expect((await popup.evaluate(() => chrome.permissions.getAll())).origins).toEqual([]);
   // 动作由后台处理；只有浏览器受限页才临时挂上原生弹窗。
   expect(manifest.action?.default_popup).toBeFalsy();
-  expect(manifest.commands?._execute_action?.suggested_key?.default).toBe('Ctrl+Shift+K');
+  expect(manifest.commands?.['open-search']).toMatchObject({
+    description: '唤起搜索', suggested_key: { default: 'Ctrl+Shift+K' }
+  });
+  expect(manifest.commands?._execute_action?.suggested_key).toBeUndefined();
   expect(manifest.commands?.['save-current-page']?.suggested_key?.default).toBe('Ctrl+Shift+S');
   expect(manifest.permissions).toEqual(expect.arrayContaining(['activeTab', 'contextMenus']));
   expect(manifest.web_accessible_resources?.flatMap(item => typeof item === 'string' ? item : item.resources)).toEqual(['save.html', 'launcher.html']);
