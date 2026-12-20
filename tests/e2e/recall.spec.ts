@@ -73,7 +73,7 @@ test('saves a native bookmark once and finds it by its private purpose after clo
   await purpose.fill('给商品图换白底');
   await purpose.press('Enter');
   await expect(popup.getByText('给商品图换白底', { exact: true })).toBeVisible();
-  await popup.getByRole('button', { name: '关闭', exact: true }).click();
+  await popup.getByRole('button', { name: '收起', exact: true }).click();
   await popup.getByRole('button', { name: '已收藏', exact: true }).click();
   await expect(popup.getByText('给商品图换白底', { exact: true })).toBeVisible();
   await popup.close();
