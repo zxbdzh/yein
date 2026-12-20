@@ -79,23 +79,7 @@
 @keyframes se-check { from { stroke-dashoffset: 24; } }
 .se-path, .se-mark { animation: se-update .16s var(--ease); }
 .se-a { animation: se-update .2s var(--ease) .045s backwards; }
-.se-reply[data-expanded=false] .se-a {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* 收起时鼠标停在说明上（或键盘聚焦）就展开全文：说明区向上长，下面的按钮不动。 */
-.se-reply[data-expanded=false]:is(:hover, :focus-visible) .se-a {
-  display: block;
-  overflow: visible;
-}
-
-.se-reply[data-expanded=false]:focus-visible {
-  outline: 2px solid var(--accent-line);
-  outline-offset: 1px;
-}
+/* 说明常驻全文：不再靠悬停或聚焦展开，鼠标划过时卡片高度不变、不会跳。 */
 
 .se *,
 .se *::before,
