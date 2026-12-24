@@ -5,7 +5,9 @@
 <p align="center">
   <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.0/yein-2.0.0-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.0 ZIP downloads"></a>
   <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
+  <br>
   <a href="README.md">中文</a>
 </p>
 
@@ -28,12 +30,17 @@
 
 ## Search
 
+**PageCue finds pages you’ve already seen.** It won’t search the open web. A title search works for “rembg”; PageCue also recognizes what you call the task, **抠图**.
+
 **Switch back to an open tab.** Open [rembg](https://github.com/danielgatis/rembg), then switch to another tab. Open PageCue, type **抠图** and select the result marked **已打开** (already open). Press <kbd>Enter</kbd> to return to that tab.
 
 **Reopen a closed tab.** If you saved a bookmark, Enter opens it again. For a closed page you never saved, you’ll need [history search](#settings) and a visit recorded on this device.
 
+### What you can search for
+
 | What you remember | What to try |
 | --- | --- |
+| A word in an open tab | Type a keyword and press Enter on an open result to switch back |
 | A task | Search for 图片压缩 (compress images) to find Squoosh or 文字识别 (recognize text) to find Tesseract |
 | The sound of a Chinese title | Type `koutu` or the initials `ktgj` to match 抠图工具 |
 | Why you saved it | Search for 春招海报 (spring recruitment poster) to find [the palette you picked](#save-a-page) |
@@ -78,6 +85,8 @@ Pick a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 
 </details>
 
 ## Install
+
+Requires Chromium 115 or later in a regular window. The extension appears as **页引** in your browser. Its interface is in Simplified Chinese.
 
 **[Download PageCue v2.0.0 (ZIP)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)** for Edge or Chrome. The Edge Add-ons listing is still pending.
 
@@ -126,7 +135,39 @@ The first recommendation request can include the title, domain, candidate folder
 
 </details>
 
+## FAQ
+
+<details>
+<summary>Do I need AI? Why is a search missing a page?</summary>
+
+No AI is required. PageCue searches pages you already have, not the public web. Select **全部时间** (all time). Check that the page is open, bookmarked or in accessible local history. Try its title or domain, then [add a note](#save-a-page) in your own words.
+
+</details>
+
+<details>
+<summary>The shortcut does nothing, or the panel opens outside the page. Why?</summary>
+
+Click the toolbar icon first. If no shortcut is assigned, clear the search box and click **设置快捷键** (set shortcut) at the bottom. Restricted pages such as browser settings block overlays, so PageCue may open a popup or a new tab instead.
+
+</details>
+
+<details>
+<summary>Why does PageCue need bookmarks? Will it reorganize them or read all my history?</summary>
+
+It searches and saves browser bookmarks directly. No import is needed. Searching never moves a bookmark; click **移到** to move one. History search is off until you [enable it and grant access](#settings).
+
+</details>
+
+<details>
+<summary>Do notes sync? How do I keep local data during an upgrade?</summary>
+
+Browser bookmark sync does not include PageCue notes. Back up first. Keep the same browser profile, extension folder and ID, and don’t uninstall. See [install and upgrade](#install).
+
+</details>
+
 ## Privacy
+
+No PageCue account, telemetry or analytics. Search runs locally. See [Settings](#settings) for what optional model requests send.
 
 - **Notes stay on this device.** Clearing history leaves them intact. Deleting a bookmark or changing its URL removes its note.
 - **PageCue excludes notes, browsing history and screenshots from model requests.** Model keys are stored locally without additional encryption.
@@ -137,8 +178,8 @@ The first recommendation request can include the title, domain, candidate folder
 
 Check [existing issues](https://github.com/zxbdzh/yein/issues) and [release notes](https://github.com/zxbdzh/yein/releases) first. Remove private URLs, account details and keys before posting.
 
-- **[Report a bug](https://github.com/zxbdzh/yein/issues/new).** Missing a search result? Include a public URL, the query, what you saw and your browser version.
-- **[Suggest a feature](https://github.com/zxbdzh/yein/issues/new?title=Suggestion%3A%20).** Tell us what you were trying to do and where you got stuck.
+- **[Report a bug](https://github.com/zxbdzh/yein/issues/new?template=bug_report.yml).** Missing a search result? Include a public URL, the query, what you saw and your browser version.
+- **[Suggest a feature](https://github.com/zxbdzh/yein/issues/new?template=feature_request.yml).** Tell us what you were trying to do and where you got stuck.
 - **[Read the contributing guide](CONTRIBUTING.en.md).** Start with a wording fix or a search test. The guide covers the code, checks and pull requests.
 
 ## Development
@@ -161,7 +202,9 @@ Run `pnpm typecheck` and `pnpm lint` to check the code, then `pnpm test` for uni
 
 [Glossary](GLOSSARY.md) · [Local search and model access](docs/adr/0001-local-search-and-query-only-expansion.md) · [Early design notes](docs/design/2026-12-18-siftmark-2.0.md) (Chinese)
 
-## License
+## Credits and license
+
+Thanks to the teams behind [Dexie](https://dexie.org/) for local storage and [Lucide](https://lucide.dev/) for the icons.
 
 PageCue is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). You may copy, modify, distribute and sell the work under its terms unless you are Anthropic or another party excluded by Section 2. Redistributions must retain the copyright notice, permission notice and Section 2.
 

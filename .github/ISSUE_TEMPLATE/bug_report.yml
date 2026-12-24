@@ -1,0 +1,39 @@
+name: "反馈问题 / Bug"
+description: "报告 页引 / PageCue 的异常行为 / Report unexpected behavior"
+body:
+  - type: markdown
+    attributes:
+      value: "公开内容 / Public · 请勿提供真实书签、浏览历史、私人网址、Cookie 或密钥。 / No private URLs, history, bookmarks or secrets."
+  - type: input
+    id: environment
+    attributes:
+      label: "版本与环境 / Environment"
+      description: "页引版本、浏览器和版本 / PageCue and browser versions"
+    validations:
+      required: true
+  - type: input
+    id: query
+    attributes:
+      label: "搜索词 / Search query"
+      description: "仅搜索问题填写，请使用示例词。 / For search issues only. Use a sample query."
+      placeholder: "抠图"
+  - type: input
+    id: target
+    attributes:
+      label: "想找的网页 / Expected page"
+      description: "可选。只填公开标题或网址。 / Optional. Public title or URL only."
+      placeholder: "https://github.com/danielgatis/rembg"
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "复现步骤 / Steps to reproduce"
+      description: "请描述操作顺序。搜索问题请注明网页状态：已打开、书签还是历史？ / Give steps and page source: tab, bookmark or history."
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: "预期和实际结果 / Expected vs. actual"
+      description: "哪一步开始不同？如有报错，只摘录脱敏后的关键一行。 / Where did it diverge? Quote only a redacted error line."
+    validations:
+      required: true

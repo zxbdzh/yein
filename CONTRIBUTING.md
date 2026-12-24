@@ -6,7 +6,7 @@
 
 ## 反馈问题或提建议
 
-先在 [Issues](https://github.com/zxbdzh/yein/issues) 搜一下。已有相同问题，就补充新的线索；没有的话，[新建一个 Issue](https://github.com/zxbdzh/yein/issues/new)。
+先在 [Issues](https://github.com/zxbdzh/yein/issues) 搜一下。已有相同问题，就补充新的线索；没有的话，[新建一个 Issue](https://github.com/zxbdzh/yein/issues/new/choose)。
 
 - **反馈问题：** 写明页引版本、浏览器及版本、操作步骤、期望结果和实际结果。搜索问题请注明网页当时是已打开、已收藏，还是只在历史里。
 - **建议功能：** 说说当时想做什么、现在怎么做、哪一步不方便。给一个具体例子就够了。

@@ -6,7 +6,7 @@ You don’t need to write code to help. Tell us which words you’d use to find 
 
 ## Report a problem or suggest a feature
 
-Search [Issues](https://github.com/zxbdzh/yein/issues) first. Add new details to an existing thread or [open an issue](https://github.com/zxbdzh/yein/issues/new).
+Search [Issues](https://github.com/zxbdzh/yein/issues) first. Add new details to an existing thread or [open an issue](https://github.com/zxbdzh/yein/issues/new/choose).
 
 - **Bug reports:** Include your extension and browser versions, steps to reproduce, and expected and actual results. For search issues, tell us whether the page was open, bookmarked or only in your history.
 - **Feature requests:** Describe what you were trying to do, how you do it today and what gets in the way. One concrete example helps.

@@ -5,7 +5,9 @@
 <p align="center">
   <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.0/yein-2.0.0-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.0 安装包下载次数"></a>
   <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
+  <br>
   <a href="README.en.md">English</a>
 </p>
 
@@ -28,12 +30,17 @@
 
 ## 找网页
 
+**页引帮你找回见过的网页，不搜全网。** 记得名字可以直接搜 rembg；只记得它能做什么，搜「抠图」也行。
+
 **标签页还开着？** 打开 [rembg](https://github.com/danielgatis/rembg)，切到另一个标签页。在页引里搜「抠图」，选中标有「已打开」的结果，按 <kbd>Enter</kbd> 回到原标签。
 
 **标签页关了？** 如果存过书签，按回车就能重新打开。没收藏的话，可以[开启历史搜索](#可选设置)，看看本机有没有访问记录。
 
+### 功能速览
+
 | 你记得的线索 | 试试这样找 |
 | --- | --- |
+| 还开着的页面里有个关键词 | 搜关键词，选中「已打开」的结果，按回车切回原标签 |
 | 网页能做什么 | 搜「图片压缩」找 Squoosh，搜「文字识别」找 Tesseract |
 | 中文标题的读音 | 输 `koutu` 或首字母 `ktgj`，找标题里有「抠图工具」的网页 |
 | 当时为什么收藏 | 搜「春招海报」，找回[为海报挑的配色](#收藏和补用途) |
@@ -78,6 +85,8 @@ Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。如果浏览器没有分配�
 </details>
 
 ## 安装
+
+需要 Chromium 115 或更高版本。请用普通窗口，页引不在隐私窗口中运行。
 
 **[下载页引 v2.0.0（ZIP）](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)**　Edge 和 Chrome 共用一个安装包。页引正在申请上架 Edge 加载项商店。
 
@@ -126,7 +135,39 @@ Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。如果浏览器没有分配�
 
 </details>
 
+## 常见问题
+
+<details>
+<summary>需要 AI 吗？为什么有的用途搜不到？</summary>
+
+不需要。页引找的是已有网页，不会替你搜索整个互联网。先选「全部时间」，确认网页还开着、已收藏，或在获准搜索的本机历史里。试试标题或域名，找到后给书签[补个用途](#收藏和补用途)，下次就能用自己的说法找。
+
+</details>
+
+<details>
+<summary>快捷键没反应，或搜索框没有浮在网页上？</summary>
+
+先点工具栏里的页引图标。没分配按键时，清空搜索框，点底部「设置快捷键」。浏览器设置页等受限页面不允许嵌入搜索框，页引可能改用弹窗或新标签页。
+
+</details>
+
+<details>
+<summary>为什么要书签权限？会自动改目录或读取全部历史吗？</summary>
+
+页引直接搜索浏览器里的书签，也用这项权限保存网页，不用导入。搜索不会重排目录；点「移到」才会移动书签。历史搜索默认关闭，想找没收藏的旧网页时再[单独授权](#可选设置)。
+
+</details>
+
+<details>
+<summary>换设备能看到手写用途吗？升级怎么保留数据？</summary>
+
+浏览器可以同步书签，但不会带上页引的本机用途。手动升级时先备份，保留原浏览器个人资料、扩展目录和扩展 ID，不要卸载。详见[安装与升级](#安装)。
+
+</details>
+
 ## 隐私
+
+无需注册，没有遥测或使用分析。搜索在本机完成。可选的模型服务会收到哪些内容，见[可选设置](#可选设置)。
 
 - **手写用途留在本机。** 清理浏览历史不会删掉用途。删除对应书签或更改网址时，用途会一起清除。
 - **模型不会收到手写用途、浏览历史或截图。** 模型密钥保存在本机，未额外加密。
@@ -137,8 +178,8 @@ Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。如果浏览器没有分配�
 
 先看看[已有问题](https://github.com/zxbdzh/yein/issues)和[版本记录](https://github.com/zxbdzh/yein/releases)。提交前请隐去私人网址、账号和密钥。
 
-- **[反馈问题](https://github.com/zxbdzh/yein/issues/new)**：哪个词没搜到你想找的网页？给一个公开网址，附上搜索词、实际结果和浏览器版本。
-- **[提出建议](https://github.com/zxbdzh/yein/issues/new?title=%E5%BB%BA%E8%AE%AE%EF%BC%9A)**：说说你当时想做什么，哪一步不顺手。
+- **[反馈问题](https://github.com/zxbdzh/yein/issues/new?template=bug_report.yml)**：哪个词没搜到你想找的网页？给一个公开网址，附上搜索词、实际结果和浏览器版本。
+- **[提出建议](https://github.com/zxbdzh/yein/issues/new?template=feature_request.yml)**：说说你当时想做什么，哪一步不顺手。
 - **[贡献指南](CONTRIBUTING.md)**：从改一句文案、补一个搜索用例开始。指南里有源码位置、验证方法和提 PR 的步骤。
 
 ## 开发
@@ -161,7 +202,9 @@ pnpm build
 
 [术语表](GLOSSARY.md) · [本地搜索与模型边界](docs/adr/0001-local-search-and-query-only-expansion.md) · [早期设计记录](docs/design/2026-12-18-siftmark-2.0.md)
 
-## 许可
+## 致谢与许可
+
+感谢 [Dexie](https://dexie.org/) 提供本地存储工具，感谢 [Lucide](https://lucide.dev/) 提供界面图标。
 
 页引采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。除第 2 条列出的 Anthropic 等主体外，使用者可按协议复制、修改、分发和商用。再分发时须保留版权声明、许可声明和第 2 条限制。
 
