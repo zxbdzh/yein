@@ -3,9 +3,9 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/v2.0.1-34483B" align="absmiddle" alt="Release v2.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.0/yein-2.0.0-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.0 安装包下载次数"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.1"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.1/yein-2.0.1-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.1 安装包下载次数"></a>
   <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
   <br>
   <a href="README.en.md">English</a>
@@ -88,7 +88,7 @@ Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。如果浏览器没有分配�
 
 需要 Chromium 115 或更高版本。请用普通窗口，页引不在隐私窗口中运行。
 
-**[下载页引 v2.0.0（ZIP）](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)**　Edge 和 Chrome 共用一个安装包。页引正在申请上架 Edge 加载项商店。
+**[下载页引 v2.0.1（ZIP）](https://github.com/zxbdzh/yein/releases/download/v2.0.1/yein-2.0.1-chromium.zip)**　Edge 和 Chrome 共用一个安装包。页引正在申请上架 Edge 加载项商店。
 
 1. **解压安装包。** 选一个固定的文件夹，安装后不要移动或删除它。
 2. **开启开发者模式。** Edge 用户打开 `edge://extensions`，Chrome 用户打开 `chrome://extensions`。

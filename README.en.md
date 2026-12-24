@@ -3,9 +3,9 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/v2.0.1-34483B" align="absmiddle" alt="Release v2.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.0/yein-2.0.0-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.0 ZIP downloads"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.1"><img src="https://img.shields.io/github/downloads/zxbdzh/yein/v2.0.1/yein-2.0.1-chromium.zip?label=ZIP&amp;color=34483B&amp;displayAssetName=false" align="absmiddle" alt="v2.0.1 ZIP downloads"></a>
   <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
   <br>
   <a href="README.md">中文</a>
@@ -88,7 +88,7 @@ Pick a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 
 
 Requires Chromium 115 or later in a regular window. The extension appears as **页引** in your browser. Its interface is in Simplified Chinese.
 
-**[Download PageCue v2.0.0 (ZIP)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)** for Edge or Chrome. The Edge Add-ons listing is still pending.
+**[Download PageCue v2.0.1 (ZIP)](https://github.com/zxbdzh/yein/releases/download/v2.0.1/yein-2.0.1-chromium.zip)** for Edge or Chrome. The Edge Add-ons listing is still pending.
 
 1. **Extract the ZIP** to a permanent folder. Don’t move or delete it after installation.
 2. **Enable Developer mode** at `edge://extensions` in Edge or `chrome://extensions` in Chrome.
