@@ -8,7 +8,6 @@ import {
   openPage,
   openSettings,
   openShortcuts,
-  search,
   setHistory,
   watchPopup
 } from '../../../src/recall/client';
@@ -17,6 +16,7 @@ import { currentTarget, editBookmark, pendingSave, saveCurrent } from '../../../
 import type { SaveTarget } from '../../../src/recall/save-client';
 import type { SaveChange, SavedBookmark } from '../../../src/recall/save-types';
 import { SaveEditor } from '../../components/SaveEditor';
+import { useSearch } from './use-search';
 
 const RANGES: [TimeRange, string][] = [
   ['all', '全部时间'],
@@ -201,7 +201,8 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
     };
   }, [menu]);
 
-  const bookmarked = !!target && !!state?.pages.some((page) => page.url === target.url && page.bookmarked);
+  const bookmarked = useMemo(() => !!target && !!state?.pages.some(page => page.url === target.url && page.bookmarked),
+    [state?.pages, target]);
 
   async function savePage() {
     if (!target || saving) return;
@@ -230,10 +231,10 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
 
   const text = query.trim();
   const suggestions = useMemo(() => (text ? expandLocal(text) : []), [text]);
-  const pages = useMemo(
-    () => (state ? search(state, text, range, [...(localTerms ?? []), ...(modelTerms ?? [])]) : []),
-    [state, text, range, localTerms, modelTerms]
-  );
+  const request = useMemo(() => ({ text, range, extraTerms: [...(localTerms ?? []), ...(modelTerms ?? [])] }),
+    [text, range, localTerms, modelTerms]);
+  const { pages, pending, previousCount } = useSearch(state, request);
+  const waiting = pending && !pages.length;
   // 选中行按网址锁定：历史分批加入、结果重排时不会悄悄换成别页。
   const anchored = anchor ? pages.findIndex((page) => page.url === anchor) : -1;
   const active = !pages.length ? 0 : anchored >= 0 ? anchored : Math.min(selected, pages.length - 1);
@@ -555,7 +556,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
       <div className="sub">
         <span id="scope" role="status">
           {!state ? '正在读取标签和书签…' : <>
-            {!text ? <span>最近切换过的标签</span> : <b>{pages.length} 个网页</b>}
+            {!text ? <span>最近切换过的标签</span> : <b>{waiting ? '搜索中…' : pages.length + ' 个网页'}</b>}
             <span className="scope">{state.historyEnabled ? '书签、标签页和历史' : '仅书签和标签页'}</span>
           </>}
           {state?.historyLoading && ' · 正在读取浏览历史…'}
@@ -592,8 +593,9 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
         </div>
       )}
 
-      <div className="body" ref={bodyRef} onScroll={onScroll}>
-        {shown.length > 0 ? (
+      <div className="body" ref={bodyRef} onScroll={onScroll} aria-busy={pending}>
+        {/* 新词未完成时不显示或打开旧结果，保留原列表高度以免面板反复收缩。 */}
+        {waiting ? <div style={{ height: Math.min(previousCount, PAGE_SIZE) * ROW_HEIGHT }} /> : shown.length > 0 ? (
           <ul className="list" style={{
             paddingTop: offsetOf(first),
             paddingBottom: (pages.length - first - shown.length) * ROW_HEIGHT + (openIndex >= first + shown.length ? extra : 0)

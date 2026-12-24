@@ -100,7 +100,89 @@ describe('2.0 搜索弹窗', () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  function captureWorkers() {
+    const workers: TestWorker[] = [];
+    class TestWorker {
+      postMessage = vi.fn();
+      terminate = vi.fn();
+      onmessage?: (event: { data: string[] }) => void;
+      onerror?: () => void;
+      constructor() { workers.push(this); }
+      reply(...hits: RecallPage[]) {
+        act(() => this.onmessage?.({ data: hits.map(hit => hit.url) }));
+      }
+    }
+    vi.stubGlobal('Worker', TestWorker);
+    return workers;
+  }
+
+  it('检索未完成也立即回显，只派发最新输入；旧结果不可点、不可回车', () => {
+    const workers = captureWorkers();
+    const { unmount } = render(<App />);
+    const worker = workers[0]!;
+    worker.reply();
+    const input = screen.getByLabelText('搜索');
+    for (const value of ['t', 'te', 'tes', 'test']) {
+      fireEvent.change(input, { target: { value } });
+      expect(input).toHaveValue(value);
+    }
+    expect(screen.getByText('搜索中…')).toBeInTheDocument();
+    expect(screen.queryByText(/没找到/)).toBeNull();
+    worker.reply(pages[1]!);
+    expect(worker.postMessage.mock.calls.map(([request]) => request.text)).toEqual(['', 't', 'test']);
+    expect(worker.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ upsert: [], remove: [] }));
+    expect(screen.queryByRole('listitem')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).not.toHaveBeenCalled();
+    worker.reply(pages[0]!);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(client.openPage).toHaveBeenCalledWith(pages[0], false);
+    fireEvent.change(input, { target: { value: 'testxxx' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    worker.reply(pages[1]!);
+    expect(screen.getByText('最近切换过的标签')).toBeInTheDocument();
+    expect(screen.queryByText(pages[1]!.title)).toBeNull();
+    unmount();
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('跨过积压的历史批次仍送齐差量，撤权后同址书签不再展示历史命中', () => {
+    const workers = captureWorkers();
+    render(<App />);
+    const bookmark = pages[0]!;
+    const merged = { ...bookmark, history: true, otherTitles: ['历史别名'] };
+    const update = (rows: RecallPage[]) => act(() => emit?.(popupState({ pages: rows, historyEnabled: true })));
+    update([merged]);
+    const worker = workers.at(-1)!;
+    worker.reply();
+    const input = screen.getByLabelText('搜索');
+    fireEvent.change(input, { target: { value: '历史别名' } });
+    update([merged, pages[1]!]);
+    const later = { ...pages[1]!, url: 'https://later.example/' };
+    update([{ ...merged }, pages[1]!, later]);
+    worker.reply(merged);
+    expect(worker.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ upsert: [pages[1], later], remove: [] }));
+    expect(screen.getByRole('listitem')).toBeVisible();
+    const lateReply = worker.onmessage!;
+    act(() => emit?.(popupState({ pages: [bookmark] })));
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    act(() => lateReply({ data: [merged.url] }));
+    expect(screen.queryByRole('listitem')).toBeNull();
+    workers.at(-1)!.reply();
+    expect(screen.getByText('没找到「历史别名」')).toBeVisible();
+  });
+
+  it('后台线程出错时回退到同一个本机搜索，不会一直等待', () => {
+    const workers = captureWorkers();
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('搜索'), { target: { value: '抠图' } });
+    act(() => workers[0]!.onerror?.());
+    expect(client.search).toHaveBeenLastCalledWith(expect.anything(), '抠图', 'all', []);
+    expect(screen.getByText('1 个网页')).toBeInTheDocument();
   });
 
   it('首屏只列最近标签，回车打开选中网页，Ctrl+回车强制新开', () => {
