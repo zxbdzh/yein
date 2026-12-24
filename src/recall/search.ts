@@ -97,11 +97,13 @@ interface Field {
   text: string;
   weight: number;
   intent?: true;
+  keys?: ReturnType<typeof pinyinKeys>;
 }
 
 function pageFields(page: RecallPage): Field[] {
   let decodedUrl = page.url;
   try { decodedUrl = decodeURIComponent(page.url); } catch { /* 保留含无效转义的原网址。 */ }
+  // 检索在首次命中时就返回，字段必须按权重从高到低排列。
   const fields: Field[] = [
     { text: normalize([page.title, ...(page.otherTitles ?? [])].join(' ')), weight: 12, intent: true },
     { text: normalize([page.purpose, ...(page.otherPurposes ?? [])].join(' ')), weight: 10, intent: true },
@@ -213,26 +215,35 @@ function matchesQualifier(fields: Field[], aliases: string[]): boolean {
 }
 
 // 输入纯字母时，同时按中文的拼音和首字母找，例如 koutu 或 kt 都能找到「抠图」。
-function pinyinHit(text: string, term: string): boolean {
+function pinyinHit(field: Field, term: string): boolean {
   if (!/^[a-z]+$/.test(term)) return false;
-  const { full, initials } = pinyinKeys(text);
+  // 缓存随字段一起失效，避免跨过固定容量后连续按键反复清空、重算整库。
+  const { full, initials } = field.keys ??= pinyinKeys(field.text);
   return full.includes(term) || initials.includes(term);
 }
 
 function scorePage(fields: Field[], query: ReturnType<typeof prepareQuery>, typed: boolean): number {
-  const weight = (terms: string[], prefix = false) => Math.max(0, ...fields.map((field) => (
-    terms.some((term) => termIndex(field.text, term, prefix) !== -1 || pinyinHit(field.text, term)) ? field.weight : 0
-  )));
-  const topicWeights = query.matchedTopics.map(topic => Math.max(0, ...fields.map(field => (
-    topic.aliases.some(term => contains(field.text, term)) || hasParts(field.text, topic) ? field.weight : 0
-  ))));
+  const weight = (term: string, prefix = false) => {
+    for (const field of fields) {
+      if (field.text && (termIndex(field.text, term, prefix) !== -1 || pinyinHit(field, term))) return field.weight;
+    }
+    return 0;
+  };
+  let total = 0;
+  for (const topic of query.matchedTopics) {
+    const field = fields.find(({ text }) => text && (topic.aliases.some(term => contains(text, term)) || hasParts(text, topic)));
+    if (!field) return 0;
+    total += field.weight;
+  }
   // 只有手输末尾的英文可以没打完，工具别名、补词和限定条件仍按完整词匹配。
   const partial = typed && /[a-z]$/.test(query.text);
-  const wordWeights = query.words.map(word => weight([word], partial && query.text.endsWith(word)));
-  if ([...topicWeights, ...wordWeights].some((value) => value === 0)) return 0;
-  const matches = [...topicWeights, ...wordWeights];
-  const relevance = matches.reduce((sum, value) => sum + value, 0) / Math.max(1, matches.length);
-  return 1 + relevance + weight([query.text]);
+  for (const word of query.words) {
+    const value = weight(word, partial && query.text.endsWith(word));
+    if (!value) return 0;
+    total += value;
+  }
+  const relevance = total / Math.max(1, query.matchedTopics.length + query.words.length);
+  return 1 + relevance + weight(query.text);
 }
 
 function isTutorial(fields: Field[]): boolean {
@@ -250,50 +261,140 @@ export function pagePurpose(page: RecallPage): string | undefined {
   }
 }
 
-export function search(state: Library, query: string, range: TimeRange, extraTerms: string[] = []): RecallPage[] {
-  const text = normalize(query);
-  const now = Date.now();
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const variants = text ? [...new Set([text, ...extraTerms.map(normalize)])].filter(Boolean).map(prepareQuery) : [];
-  const original = variants[0];
+export interface SearchQuery {
+  text: string;
+  range: TimeRange;
+  extraTerms: string[];
+}
+
+export interface SearchUpdate extends SearchQuery {
+  upsert: RecallPage[];
+  remove: string[];
+  historyEnabled: boolean;
+}
+
+interface Document {
+  page: RecallPage;
+  fields: Field[];
+  tutorial?: boolean;
+}
+
+type Match = { page: RecallPage; score: number };
+
+function webPage(page: RecallPage) {
+  try { return ['http:', 'https:'].includes(new URL(page.url).protocol); } catch { return false; }
+}
+
+function scorer(text: string, extraTerms: string[]) {
+  const variants = [...new Set([text, ...extraTerms.map(normalize)])].filter(Boolean).map(prepareQuery);
+  const original = variants[0]!;
   // 模型可能把输入和输出格式互换。补词只能增加线索，页面仍须支持用户指定的转换方向。
-  const directions = original?.matchedTopics.filter(topic => topic.directional) ?? [];
+  const directions = original.matchedTopics.filter(topic => topic.directional);
   if (directions.length) {
     for (const variant of variants.slice(1)) {
       variant.matchedTopics = [...new Set([...variant.matchedTopics, ...directions])];
     }
   }
-  const rows = state.pages.filter((page) => {
-    try { if (!['http:', 'https:'].includes(new URL(page.url).protocol)) return false; } catch { return false; }
-    if (!text) return page.tabId !== undefined && page.tabId !== state.activeTabId;
-    if (!page.bookmarked && page.tabId === undefined && !(state.historyEnabled && page.history)) return false;
-    if (range === 'all') return true;
+  return (doc: Document) => {
+    const { fields } = doc;
+    if (!original.requiredQualifiers.every(terms => matchesQualifier(fields, terms))) return 0;
+    let score = 0;
+    for (const variant of variants) {
+      if (variant !== original && !variant.requiredQualifiers.every(terms => matchesQualifier(fields, terms))) continue;
+      score = Math.max(score, scorePage(fields, variant, variant === original));
+    }
+    if (score > 0 && (doc.tutorial ??= isTutorial(fields)) === original.tutorial) score += 100;
+    return score;
+  };
+}
+
+function searchable(page: RecallPage, historyEnabled: boolean) {
+  return page.bookmarked || page.tabId !== undefined || (historyEnabled && page.history);
+}
+
+function byTime(range: TimeRange) {
+  if (range === 'all') return () => true;
+  const now = Date.now();
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return (page: RecallPage) => {
     const time = page.lastSeen;
     if (time === undefined || !Number.isFinite(time) || time <= 0 || time > now) return false;
     if (range === 'today') return time >= today.getTime();
     if (range === 'yesterday') return time >= yesterday.getTime() && time < today.getTime();
     return time < yesterday.getTime();
-  }).map((page) => {
-    const fields = original ? pageFields(page) : [];
-    let score = original ? 0 : 1;
-    if (original && original.requiredQualifiers.every(terms => matchesQualifier(fields, terms))) {
-      for (const variant of variants) {
-        if (variant !== original && !variant.requiredQualifiers.every(terms => matchesQualifier(fields, terms))) continue;
-        score = Math.max(score, scorePage(fields, variant, variant === original));
-      }
-    }
-    if (score > 0 && original && isTutorial(fields) === original.tutorial) score += 100;
-    return { page, score };
-  }).filter((row) => row.score > 0);
+  };
+}
+
+function rank(rows: Match[], recent = false) {
   const seen = (page: RecallPage) => Number.isFinite(page.lastSeen) ? page.lastSeen ?? 0 : 0;
   const visits = (page: RecallPage) => Number.isFinite(page.visitCount) ? Math.max(0, page.visitCount ?? 0) : 0;
   rows.sort((left, right) => right.score - left.score
-    || (text ? Math.log1p(visits(right.page)) - Math.log1p(visits(left.page)) : 0)
+    || (!recent ? Math.log1p(visits(right.page)) - Math.log1p(visits(left.page)) : 0)
     || seen(right.page) - seen(left.page)
     || Number(right.page.tabId !== undefined) - Number(left.page.tabId !== undefined)
     || left.page.url.localeCompare(right.page.url));
-  return (text ? rows : rows.slice(0, 4)).map(({ page }) => page);
+  return (recent ? rows.slice(0, 4) : rows).map(({ page }) => page);
+}
+
+// 一个面板一份索引。只保存当前词的命中，历史回填时仅对新增或同址被改写的页打分。
+export function createSearchIndex() {
+  const docs = new Map<string, Document>();
+  const matches = new Map<string, Match>();
+  let previous: string | undefined;
+  let score: ReturnType<typeof scorer> | undefined;
+
+  return ({ upsert, remove, text, range, extraTerms, historyEnabled }: SearchUpdate) => {
+    for (const url of remove) {
+      docs.delete(url);
+      matches.delete(url);
+    }
+    const changed: Document[] = [];
+    for (const page of upsert) {
+      if (!webPage(page)) continue;
+      const doc = { page, fields: pageFields(page) };
+      docs.set(page.url, doc);
+      changed.push(doc);
+      matches.delete(page.url);
+    }
+    const key = JSON.stringify([text, extraTerms, historyEnabled]);
+    const restart = previous !== key;
+    if (restart) {
+      previous = key;
+      matches.clear();
+      const term = normalize(text);
+      score = term ? scorer(term, extraTerms) : undefined;
+    }
+    if (!score) return [];
+    for (const doc of restart ? docs.values() : changed) {
+      const { page } = doc;
+      if (!searchable(page, historyEnabled)) continue;
+      const value = score(doc);
+      if (value > 0) matches.set(page.url, { page, score: value });
+    }
+    // 时间随本机时钟变化，不能把昨天的筛选结果跨日复用。
+    const rows = [...matches.values()];
+    const inRange = byTime(range);
+    return rank(range === 'all' ? rows : rows.filter(({ page }) => inRange(page)));
+  };
+}
+
+export function search(state: Library, query: string, range: TimeRange, extraTerms: string[] = []): RecallPage[] {
+  const text = normalize(query);
+  if (!text) {
+    const tabs = state.pages.filter(page => page.tabId !== undefined && page.tabId !== state.activeTabId && webPage(page));
+    return rank(tabs.map(page => ({ page, score: 1 })), true);
+  }
+  // 同步入口也接受未合并的列表，同址书签可能分别满足不同限定条件。
+  const score = scorer(text, extraTerms);
+  const inRange = byTime(range);
+  const rows: Match[] = [];
+  for (const page of state.pages) {
+    if (!searchable(page, state.historyEnabled) || !inRange(page) || !webPage(page)) continue;
+    const value = score({ page, fields: pageFields(page) });
+    if (value > 0) rows.push({ page, score: value });
+  }
+  return rank(rows);
 }

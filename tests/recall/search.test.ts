@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expandLocal, pagePurpose, search } from '../../src/recall/search';
+import { createSearchIndex, expandLocal, pagePurpose, search } from '../../src/recall/search';
 import type { Library, RecallPage } from '../../src/recall/types';
 
 const page = (title: string, patch: Partial<RecallPage> = {}): RecallPage => ({
@@ -34,6 +34,33 @@ describe('recall search', () => {
     expect(search(library([source, page('配色工具'), page('压缩图片')]), query, 'all')).toEqual([source]);
   });
 
+  it('历史增量会重排命中，同址改名和删除不留下旧词、旧拼音或旧排名', () => {
+    const lookup = createSearchIndex();
+    const query = { text: 'xtjg', range: 'all' as const, historyEnabled: true, extraTerms: [], remove: [] };
+    const first = page('系统架构', { url: 'https://docs.example/1' });
+    const next = page('系统架构笔记', {
+      url: 'https://docs.example/2', bookmarked: false, history: true, visitCount: 5
+    });
+    expect(lookup({ ...query, upsert: [first] })).toEqual([first]);
+    expect(lookup({ ...query, upsert: [next] })).toEqual([next, first]);
+    expect(lookup({ ...query, upsert: [{ ...first, title: '文章' }] })).toEqual([next]);
+    expect(lookup({ ...query, upsert: [], remove: [next.url] })).toEqual([]);
+    expect(lookup({ ...query, upsert: [], extraTerms: ['文章'] }).map(row => row.url)).toEqual([first.url]);
+    expect(lookup({ ...query, upsert: [] })).toEqual([]);
+  });
+
+  it('缓存命中仍按当前本机日期和授权范围筛选', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 18, 23, 59));
+    const lookup = createSearchIndex();
+    const row = page('本机记录', { bookmarked: false, history: true, lastSeen: Date.now() });
+    const query = { text: '记录', range: 'today' as const, historyEnabled: true, extraTerms: [], remove: [], upsert: [] };
+    expect(lookup({ ...query, upsert: [row] })).toEqual([row]);
+    vi.setSystemTime(new Date(2026, 11, 19, 0, 1));
+    expect(lookup(query)).toEqual([]);
+    expect(lookup({ ...query, range: 'yesterday' })).toEqual([row]);
+    expect(lookup({ ...query, range: 'all', historyEnabled: false })).toEqual([]);
+  });
 
   it('keeps the other purpose written for the same URL searchable', () => {
     const source = page('演示工具', { purpose: '客户演示', hasSavedPurpose: true, otherPurposes: ['离线批量处理'] });
