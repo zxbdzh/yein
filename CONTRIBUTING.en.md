@@ -22,8 +22,8 @@ If you don’t have write access, fork the repository first. Branch from `main` 
 | What to change | Where to start |
 | --- | --- |
 | Overview or installation | Keep the [Chinese](README.md) and [English](README.en.md) READMEs in sync |
-| Search and ranking | [Search logic](src/recall/search.ts) and [search tests](tests/recall/search.test.ts) |
-| Bookmarks and notes | [Saving bookmarks](src/recall/quick-save.ts) and [storing notes](src/recall/purposes.ts) |
+| Search and ranking | [Search logic](src/recall/search.ts), [built-in terms](src/recall/purposes.ts) and [search tests](tests/recall/search.test.ts) |
+| Bookmarks and notes | [Saving](src/recall/quick-save.ts) and [reading](src/recall/bookmarks.ts) bookmarks and notes |
 | Search panel or settings | [Search panel](v2/entrypoints/popup/App.tsx) and [settings page](v2/entrypoints/options/App.tsx) |
 
 ### Check your changes

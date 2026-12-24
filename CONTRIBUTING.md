@@ -22,8 +22,8 @@
 | 想改的地方 | 从这里看 |
 | --- | --- |
 | 首页或安装说明 | [中文 README](README.md) 和 [英文 README](README.en.md)，两版同步改 |
-| 搜索结果和排序 | [搜索逻辑](src/recall/search.ts) 和 [搜索用例](tests/recall/search.test.ts) |
-| 收藏和用途 | [收藏逻辑](src/recall/quick-save.ts) 和 [用途存储](src/recall/purposes.ts) |
+| 搜索结果和排序 | [搜索逻辑](src/recall/search.ts)、[内置用途词表](src/recall/purposes.ts) 和 [搜索用例](tests/recall/search.test.ts) |
+| 收藏和手写用途 | [保存书签和用途](src/recall/quick-save.ts) 和 [读取书签和用途](src/recall/bookmarks.ts) |
 | 搜索框或设置页 | [搜索框](v2/entrypoints/popup/App.tsx) 和 [设置页](v2/entrypoints/options/App.tsx) |
 
 ### 验证改动
