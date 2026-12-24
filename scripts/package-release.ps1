@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $distRoot = Join-Path $repoRoot 'dist'
-$stagingRoot = Join-Path $distRoot "siftmark-$Version-chromium"
-$target = Join-Path $distRoot "siftmark-$Version-chromium.zip"
+$target = Join-Path $distRoot "yein-$Version-chromium.zip"
+$source = Join-Path $repoRoot ".output/yein-$Version-chrome.zip"
 $startedAt = Get-Date
 
 Push-Location $repoRoot
@@ -27,22 +27,12 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'zip failed' }
 
   New-Item -ItemType Directory -Force -Path $distRoot | Out-Null
-  $resolvedDistRoot = (Resolve-Path -LiteralPath $distRoot).Path
-  $resolvedStagingRoot = [System.IO.Path]::GetFullPath($stagingRoot)
-  if ([System.IO.Path]::GetDirectoryName($resolvedStagingRoot) -ne $resolvedDistRoot) {
-    throw 'release staging directory must be an immediate child of dist'
-  }
-  if (Test-Path -LiteralPath $resolvedStagingRoot) {
-    Remove-Item -LiteralPath $resolvedStagingRoot -Recurse -Force
+  # 只接受本次构建的指定版本，避免把旧版或其他浏览器的包当成发行包。
+  if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).LastWriteTime -lt $startedAt) {
+    throw "WXT did not produce a new archive at $source"
   }
 
-  $source = Get-ChildItem -LiteralPath (Join-Path $repoRoot '.output') -Recurse -Filter '*.zip' -File |
-    Where-Object { $_.LastWriteTime -ge $startedAt } |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-  if (-not $source) { throw 'WXT did not produce a new zip' }
-
-  Copy-Item -LiteralPath $source.FullName -Destination $target -Force
+  Copy-Item -LiteralPath $source -Destination $target -Force
   $sha256 = [System.Security.Cryptography.SHA256]::Create()
   try {
     $stream = [System.IO.File]::OpenRead($target)

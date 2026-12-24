@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: siftmark-release
+  group: yein-release
   cancel-in-progress: false
 
 jobs:
@@ -142,8 +142,8 @@ jobs:
 
           pnpm zip
 
-          source_path=".output/siftmark-${VERSION}-chrome.zip"
-          zip_name="siftmark-${VERSION}-chromium.zip"
+          source_path=".output/yein-${VERSION}-chrome.zip"
+          zip_name="yein-${VERSION}-chromium.zip"
           checksum_name="${zip_name}.sha256"
           target_path="release/${zip_name}"
 
@@ -165,7 +165,7 @@ jobs:
             sha256sum "$zip_name" > "$checksum_name"
           )
 
-          echo "artifact=siftmark-${VERSION}-chromium" >> "$GITHUB_OUTPUT"
+          echo "artifact=yein-${VERSION}-chromium" >> "$GITHUB_OUTPUT"
           echo "zip=$target_path" >> "$GITHUB_OUTPUT"
           echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
           echo "checksum=${target_path}.sha256" >> "$GITHUB_OUTPUT"
@@ -245,9 +245,13 @@ jobs:
               --clobber \
               --repo "$GITHUB_REPOSITORY"
           else
+            notes=(--generate-notes)
+            if [ -s "docs/releases/${RELEASE_VERSION}.md" ]; then
+              notes=(--notes-file "docs/releases/${RELEASE_VERSION}.md")
+            fi
             gh release create "$RELEASE_TAG" "$ZIP_PATH" "$CHECKSUM_PATH" \
               --target "$RELEASE_COMMIT" \
-              --title "Siftmark v${RELEASE_VERSION}" \
-              --generate-notes \
+              --title "页引 v${RELEASE_VERSION}" \
+              "${notes[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi
