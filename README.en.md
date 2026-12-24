@@ -1,104 +1,116 @@
-<div align="center">
+# <img src="public/icons/yein-128.png" width="44" height="44" align="middle" alt=""> PageCue (页引) · Find pages by what they do
 
-<img src="assets/icons/yein-128.png" alt="PageCue" width="96" height="96" />
+What was that site for removing backgrounds? Type **抠图** (remove a background) in PageCue and look for `danielgatis/rembg` among your bookmarks and open tabs. Press Enter to jump back to the tab you were using.
 
-# PageCue
+![Search for 抠图, select rembg with the hint 移除图片背景 (remove an image background), then press Enter to switch to the open tab](.github/assets/readme/usage-flow.gif)
 
-[中文](README.md)
+**Remember the task, even if you forget the name.** Search runs on your device. No account or API key is required. The demo uses sample tabs. The extension appears as **页引** in your browser and its interface is in Chinese.
 
-**2.0 · Discuss a folder suggestion with AI. Only a click moves your bookmark.**
-
-</div>
-
-Click the extension icon or use the shortcut assigned by the browser to open search. Type a keyword to try it. Use the arrow keys to select a page, press `→` to expand its clues and `←` to collapse them, then press Enter to switch to the tab or open the page. The suggested shortcut is `Ctrl+Shift+Space`; the search box shows the actual key.
-
-Save the current page from the search box, or save a page or a link from the context menu. The default shortcut for saving the current page is `Ctrl+Shift+H`; check or change it at `edge://extensions/shortcuts`. The bookmark is saved to the browser immediately. Add a short purpose, such as "给商品图换白底", and you can search for that sentence later. By default the folder is suggested locally; ignoring the suggestion leaves the bookmark in place.
-
-Folder suggestions use local data by default. To get AI suggestions, enable them separately in model settings and save. Ask why a folder fits or explain what you plan to use the page for. To revisit an existing bookmark, open its page and click the saved indicator in the popup. This requests a fresh suggestion when AI is enabled and keeps the original bookmark. Only a click on the suggested destination moves it.
-
-When enabled, saving through the extension sends the page title, domain, candidate folder paths, the page description when needed, and the first 2,000 characters of the page body (first suggestion only). Follow-ups include your question and recent turns and do not resend the body. Saving a link from the context menu does not open the target page and sends no title or description from the source page. Purpose notes, browsing history and screenshots are never sent. See the [privacy policy](docs/privacy.md) (Chinese).
-
-The shortcut and context menu use temporary access to show a prompt on the current page. If the site blocks it, open the extension to continue. You can also add a purpose to a page saved via the browser star or `Ctrl+D`. Purpose notes stay on this device until cleared or the bookmark is deleted or its URL changes. Clearing history leaves them intact.
-
-History is optional and only confirmed local visits qualify. Separately enabled page summaries require 10 seconds in the foreground and expire within 30 days. The alternative-wording search runs locally; only a confirmed model search sends the current query to your configured endpoint. Model settings and summaries are stored separately on this device without additional encryption.
-
-## Try it locally
-
-With Node.js 22 and pnpm 10.15.0, run `pnpm install --frozen-lockfile` and `pnpm build`. In a Chromium 115+ browser, enable developer mode and load `.output/chrome-mv3` as an unpacked extension. Use `pnpm zip` for a distribution archive.
-
-Keep the same profile and extension ID when testing upgrades or rollbacks. Loading a different path can change the ID. Uninstalling removes local data. Version 2.0 leaves previous tasks dormant. Older builds may resume them on rollback.
-
-[Design and acceptance criteria (Chinese)](docs/design/2026-12-18-siftmark-2.0.md) · [Local search and model boundary (Chinese)](docs/adr/0001-local-search-and-query-only-expansion.md)
-
-<details>
-<summary>Archived 0.1.x documentation for rollback</summary>
-
----
-
-## The problem
-
-Native bookmarking is too slow: pick a folder, invent a title, never find it again. Siftmark turns capture into an agent pipeline — you press `Ctrl+D` as usual, the AI proposes an organization plan, a local executor applies it, and you only approve or ignore.
-
-- Native `Ctrl+D` / the browser star is the main entry; `Ctrl+Shift+S` and context-menu capture share the same agent pipeline
-- Bookmarks are always written to Chromium first: safe proposals file automatically, risky ones go to a configurable inbox with a web approval overlay
-- **The model only produces structured proposals** — moves, renames, folder creation, duplicate merging and undo are performed by a local deterministic executor
-- Optional sleep review: mines weak preferences from resolved results while idle, only influencing future suggestions
-- The Popup shows the pending queue and recent results; the Side Panel hosts the capture agent's ongoing conversation
-
-## Features
-
-- 🗂 **Manager** — virtualized folder tree and bookmark list, detail editing, local/semantic search, review, drafts, notifications, stats
-- 🤖 **Capture agent** — structured proposals + local executor; risky operations always require your approval
-- 📏 **Local rules** — move, tag, skip AI, or inbox items by domain, URL, title or source folder
-- 🧹 **Special folders** — archive, trash and inbox bound by native bookmark IDs; deleting a bound folder pauses its pipeline
-- 💾 **Backup & restore** — Siftmark JSON/ZIP, browser Bookmark HTML, MarkAI JSON import, encrypted `.siftmark-backup` (key included); tiered reset never deletes native bookmarks
+[Download v2.0.0](https://github.com/zxbdzh/yein/releases/tag/v2.0.0) · [Install](#install) · [Search](#search) · [Save a page](#save-a-page) · [Settings](#settings) · [Privacy](#privacy) · [Development](#development) · [中文](README.md)
 
 ## Install
 
-Current version `0.1.4`, developer-mode build only — not submitted to the Chrome Web Store or Edge Add-ons.
+**The Microsoft Edge Add-ons listing is pending.** For now, use the same GitHub package for Edge and Chrome.
 
-Requires Node.js 22 + pnpm 10:
+1. Download [yein-2.0.0-chromium.zip](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip) and extract it to a folder you plan to keep.
+2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. Pin the extension and click the lime green icon to search.
 
-```powershell
-git clone https://github.com/zxbdzh/yein.git
-cd yein
-corepack enable
+<details>
+<summary>Upgrading an unpacked copy from 0.1.x</summary>
+
+Back up the old extension folder and note its extension ID. **Keep the existing installation.** Disable it, replace the files at the original path, then reload and enable the extension in the same browser profile. Check that the ID is unchanged. A different path can give the extension a new ID and cut off access to its previous local data.
+
+Your browser bookmarks stay in place. Version 2.0 stops the old automatic filing tasks. To roll back, restore the previous files at the same path in the same profile. The old tasks may resume. See the [0.1.9 guide](https://github.com/zxbdzh/yein/blob/v0.1.9/README.en.md) and [2.0 release notes](docs/releases/2.0.0.md) (Chinese).
+
+</details>
+
+## Search
+
+To try the first demo, open [rembg](https://github.com/danielgatis/rembg), switch to another tab, then search for **抠图** in 页引. Press Enter on the result marked **已打开** (already open). If the page is bookmarked and its tab has closed, Enter opens it again.
+
+| What you remember | What to try |
+| --- | --- |
+| A task | Search for 图片压缩 (compress images) to find Squoosh or 文字识别 (recognize text) to find Tesseract |
+| A Chinese title | Type `koutu` or the initials `ktgj` to find 抠图工具 |
+| When you used it | With history access, filter by today, yesterday or earlier |
+| A note you wrote | Search for 春招海报 (spring recruitment poster) to recover the palette you saved |
+
+Try **换个说法搜** to include related terms locally. **撤销换词** restores the original results. A closed page with no bookmark needs an available local history entry to appear.
+
+<details>
+<summary>Keyboard controls and changing shortcuts</summary>
+
+| Key | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | Open search |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Select a result |
+| <kbd>→</kbd> / <kbd>←</kbd> | Show or hide details |
+| <kbd>Enter</kbd> | Switch to the tab or open the page |
+| <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Open in a new tab |
+| <kbd>Esc</kbd> | Clear the query |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> | Bookmark the current page |
+
+On Mac, use <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>. The browser may assign different shortcuts or leave them unassigned. Check the search panel or edit them at `edge://extensions/shortcuts` or `chrome://extensions/shortcuts`.
+
+</details>
+
+## Save a page
+
+Found a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) for a recruitment poster? Click **收藏此页** to bookmark it immediately. Choose **补用途**, type **春招海报** and click **保存**. You can now find it by that phrase even if the site’s name slips your mind.
+
+![Save a Coolors palette with the note 春招海报, close the tab, then search for the note and reopen the same palette](.github/assets/readme/usage-purpose.gif)
+
+- **Already bookmarked?** Open the page, clear the query and click **已收藏** to add or edit a note. This keeps the original bookmark. The browser star and `Ctrl+D` still work.
+- **Saving a link?** Right-click a page or link and choose **收藏此页** or **收藏此链接**. If the site blocks the prompt, click the toolbar icon to continue.
+- **Choosing a folder?** Local suggestions use your existing bookmarks. The bookmark stays put until you click **移到** (move).
+
+## Settings
+
+Open **… → 设置** from the search panel. History, page summaries and AI features are optional.
+
+<details>
+<summary>Find closed pages you never bookmarked</summary>
+
+Enable **也搜浏览历史** and grant access. Only visits confirmed to be local to this device qualify. Revoking access removes history-only results and clues.
+
+You can also turn on **本机简述**. This requires history and site access. After an eligible page spends 10 seconds in the foreground, the extension stores its main heading and short description locally for up to 30 days. You can exclude sites. Turning the feature off or revoking access clears the summaries.
+
+</details>
+
+<details>
+<summary>Ask your own AI provider for search terms or a folder suggestion</summary>
+
+In **模型**, enter an OpenAI-compatible endpoint, model name and key if required. You can load models with **读取模型** and test the connection with **测试连接**. Click **保存配置** and grant access when prompted. Your provider may charge for requests.
+
+- **用模型补搜** sends the current query after you confirm each time. The extension searches for the suggested terms on your device.
+- To get folder suggestions, enable **收藏时让 AI 推荐目录** separately and save. Saving through 页引 or clicking **已收藏** now requests a suggestion. Click **聊一聊** to ask why a folder fits or explain your plans. Only existing folders are suggested. Click **移到** to move the bookmark.
+
+The first recommendation request can include the title, domain, candidate folder paths, a description if needed and up to the first 2,000 characters of page text. Follow-ups include your question and up to six recent exchanges without resending the page text. Saving an unopened link via the context menu leaves the target unopened and excludes the source page’s title, description and text.
+
+</details>
+
+## Privacy
+
+By default, search covers bookmarks and ordinary tabs. Notes stay on this device until cleared, the bookmark is deleted or its URL changes. Clearing history leaves notes intact. Notes, history and screenshots are excluded from model requests. Model keys are stored locally without additional encryption.
+
+[Privacy policy (Chinese)](docs/privacy.md) · [Report an issue](https://github.com/zxbdzh/yein/issues)
+
+## Development
+
+Use Node.js 22 and pnpm 10.15.0. Run these commands from the repository root.
+
+```sh
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-- **Chrome**: `chrome://extensions` → enable Developer mode → Load unpacked → select `.output/chrome-mv3`
-- **Edge**: `edge://extensions` → enable Developer mode → Load unpacked → select the same directory
+Load `.output/chrome-mv3` in Chromium 115 or later. Use `pnpm dev` for development and `pnpm zip` for a distribution archive.
 
-The first-run wizard has five steps, each skippable; native bookmarks save immediately even without a configured model.
+Run `pnpm typecheck` and `pnpm lint` to check the code, then `pnpm test` for unit and integration tests. With Playwright’s Chromium installed, `pnpm test:e2e` checks search, tab switching and saving bookmarks.
 
-### Permissions
-
-Production builds request: `bookmarks` / `storage` / `tabs` / `scripting` + `<all_urls>` / `contextMenus` / `alarms` / `idle` / `sidePanel`; `notifications` is optional. API keys are stored in `chrome.storage.local`; model requests go directly to your configured provider. See [privacy & permissions](docs/privacy-and-permissions.md).
-
-## Development
-
-```powershell
-pnpm dev
-pnpm typecheck
-pnpm lint
-pnpm test           # vitest
-pnpm test:e2e       # Playwright (local deterministic fixtures, no real API key)
-pnpm zip
-```
-
-See the [development guide](docs/development.md) and [model protocols](docs/model-protocols.md).
-
-## Docs
-
-- [User guide](docs/user-guide.md) · [Development guide](docs/development.md) · [Architecture](docs/architecture.md)
-- [Capture agent design](docs/design/2026-08-11-capture-agent.md) · [Model protocols](docs/model-protocols.md)
-- [Backup & restore](docs/backup-and-restore.md) · [Privacy & permissions](docs/privacy-and-permissions.md)
-- [External AI / MCP setup](docs/mcp.md) (Chinese): optional Windows component for folder-scoped retrieval and separately authorized bookmark writes
-- [Body knowledge base](docs/knowledge.md) (Chinese): opt-in snapshots, source citations and persistent local vector retrieval
-
-</details>
+[Glossary](GLOSSARY.md) · [Local search and model access](docs/adr/0001-local-search-and-query-only-expansion.md) · [Early design notes](docs/design/2026-12-18-siftmark-2.0.md) (Chinese)
 
 ## License
 
-No open-source license is granted for the PageCue source code. Third-party code, fonts and assets keep their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The source code of 页引 has no open-source license. Third-party code, fonts and assets retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.md). The [rembg](https://github.com/danielgatis/rembg) and [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) marks in the demos belong to their respective owners.

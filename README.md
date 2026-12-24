@@ -1,115 +1,116 @@
-<div align="center">
+# <img src="public/icons/yein-128.png" width="44" height="44" align="middle" alt=""> 页引 · 按用途找网页
 
-<img src="assets/icons/yein-128.png" alt="页引" width="96" height="96" />
+「上回那个抠图的网站，叫什么来着？」在页引里搜 **抠图**，就能从书签和打开的标签页里找到 `danielgatis/rembg`。按下回车，回到刚才用过的那一页。
 
-# 页引
+![搜「抠图」，选中显示「移除图片背景」的 rembg，回车切回原标签](.github/assets/readme/usage-flow.gif)
 
-[English](README.en.md)
+**忘了名字，记得用途就好。** 页引在本机搜索，装好就能用，无需账号或 AI 密钥。动图使用的是示例标签页。
 
-**2.0 · 页引：收藏后可和 AI 商量放在哪个目录，点「移到」才会移动。**
-
-</div>
-
-点扩展图标或用浏览器已分配的快捷键打开搜索。输入「抠图」试试。用上下键选中网页，按 `→` 展开线索，按 `←` 收起，回车回到原标签或新开网页。建议快捷键为 `Ctrl+Shift+空格`，实际按键以弹窗显示为准。
-
-- 在弹窗点「收藏此页」，或右键收藏网页、链接。收藏当前页的默认快捷键是 `Ctrl+Shift+H`，可在 `edge://extensions/shortcuts`（Chrome 为 `chrome://extensions/shortcuts`）查看和改键。
-- 书签立即存入浏览器。点「补用途」写下「给商品图换白底」，下次可以直接搜这句话。默认只在本机推荐目录，忽略提示就保留原位置。
-- 在设置中填好模型，勾选「收藏时让 AI 推荐目录」并点「保存配置」。已有补搜配置也要单独勾选。收藏后点「聊一聊」，可以问「为什么放这里」，或说「我想找的是远控工具，别按论坛分」。确认后点「移到」。只推荐已有目录，不新建，不批量整理。
-- 快捷键和右键操作使用当前页的临时访问权显示提示。若网页禁止显示提示，点扩展图标继续。浏览器星标和 `Ctrl+D` 照常使用。网页已收藏时，打开原网页，在插件弹窗点「已收藏」可补用途。若已开启 AI 推荐，此时还会重新询问模型，不会重复建书签。
-- 默认搜索原生书签和普通标签。手写用途只保存在本机，随书签删除或网址更换而清除。清理历史或过期简述不会清除手写用途。
-- 「也搜浏览历史」只加入能确认来自本机的访问。设置中可另开网页简述，前台停留满 10 秒才提取短文字，最多保留 30 天。
-- 「换个说法搜」在本机执行。确认模型补搜时才会把当前搜索词发给模型。开启收藏推荐后，从插件收藏还会发送网页标题、域名、候选目录路径、必要时的页面简介和网页正文开头 2000 字（仅首次推荐）。主动提问会发送问题及近期对话，不再重发正文。右键存链接时不抓取目标页，不发送来源页的标题或简介。手写用途、浏览历史和截图不参与分类。模型配置和简述独立保存在本机，未额外加密。完整说明见[隐私政策](docs/privacy.md)。
-
-## 本地试用
-
-使用 Node.js 22 和 pnpm 10.15.0，运行 `pnpm install --frozen-lockfile`、`pnpm build`。在 Chromium 115 及以上版本的扩展管理页开启开发者模式，加载已解压的 `.output/chrome-mv3`。运行 `pnpm zip` 可生成分发包。
-
-新路径加载的扩展可能获得不同的扩展 ID，无法直接读取原来的扩展数据。验证升级或回退需沿用同一扩展 ID 和浏览器资料，不要先卸载旧版。2.0 不执行旧版整理任务。回退后旧版可恢复其原有行为。
-
-[设计与发布验收](docs/design/2026-12-18-siftmark-2.0.md) · [本地搜索与模型边界](docs/adr/0001-local-search-and-query-only-expansion.md)
-
-<details>
-<summary>旧版 0.1.x 说明和截图，仅供回退参考</summary>
-
----
-
-## 它解决什么
-
-浏览器原生书签流程太慢：手动选文件夹、起标题、之后再也找不到。Siftmark 把收藏变成一条 Agent 管线——你照常 `Ctrl+D`，AI 出整理方案，本地执行器落地，你只需要审批或忽略。
-
-- 原生 `Ctrl+D` / 浏览器星标是主入口；`Ctrl+Shift+S` 与右键收藏复用同一条 Agent 管线
-- 书签始终先写入 Chromium：安全方案自动归类，风险方案移入待整理箱并弹出网页审批浮层
-- **模型只生成结构化方案**，移动、改名、新建目录、重复合并、撤销全部由本地确定性执行器完成
-- 可选睡眠回顾：空闲时从已解决结果中提炼弱偏好，只影响未来建议，不直接动书签
-- Popup 只显示待处理队列与最近结果；Side Panel 承载收藏 Agent 的持续对话与方案调整
-
-## 截图
-
-> 界面预览：设计阶段配色方案（A / B / C）。
-
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="design/previews/siftmark-palette-a.png" alt="配色方案 A" /><sub><b>方案 A</b></sub></td>
-    <td width="33%" align="center"><img src="design/previews/siftmark-palette-b.png" alt="配色方案 B" /><sub><b>方案 B</b></sub></td>
-    <td width="33%" align="center"><img src="design/previews/siftmark-palette-c.png" alt="配色方案 C" /><sub><b>方案 C</b></sub></td>
-  </tr>
-</table>
-
-## 功能
-
-- 🗂 **管理器** — 虚拟化文件夹树与书签列表、详情编辑、本地/语义搜索、审核、草稿、通知、统计
-- 🤖 **收藏 Agent** — 结构化方案 + 本地执行器；风险操作必须经你审批
-- 📏 **本地规则** — 按域名、URL、标题、来源文件夹移动、加标签、跳过 AI 或送入待整理箱
-- 🧹 **特殊文件夹** — 归档、回收站、待整理箱通过原生书签 ID 绑定；删除绑定文件夹即暂停相关流程
-- 💾 **备份恢复** — Siftmark JSON/ZIP、浏览器 Bookmark HTML、MarkAI JSON 导入，含密钥的加密 `.siftmark-backup`；分级重置永不删除原生书签
+[下载 v2.0.0](https://github.com/zxbdzh/yein/releases/tag/v2.0.0) · [安装](#安装) · [找网页](#找网页) · [收藏和补用途](#收藏和补用途) · [可选设置](#可选设置) · [隐私](#隐私) · [开发](#开发) · [English](README.en.md)
 
 ## 安装
 
-当前版本 `0.1.4`，提供开发者模式构建，不提交 Chrome Web Store 或 Edge Add-ons。
+**页引正在申请上架 Microsoft Edge 加载项商店。** 现在可以先从 GitHub 安装，Edge 和 Chrome 共用一个安装包。
 
-要求 Node.js 22 + pnpm 10：
+1. 下载 [yein-2.0.0-chromium.zip](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)，解压到准备长期保留的文件夹。
+2. 在 Edge 地址栏输入 `edge://extensions`，或在 Chrome 输入 `chrome://extensions`，开启开发者模式。
+3. 点「加载解压缩的扩展」或「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的文件夹。把页引固定到工具栏，点青柠绿图标就能搜索。
 
-```powershell
-git clone https://github.com/zxbdzh/yein.git
-cd yein
-corepack enable
+<details>
+<summary>从 0.1.x 升级，怎样保留原来的数据？</summary>
+
+先备份旧版扩展文件夹，记下扩展 ID，**不要先卸载**。停用旧版，用新包的内容替换原路径下的扩展文件。在同一浏览器、同一份个人资料中重新加载并启用，确认扩展 ID 没变。换路径加载可能生成新的 ID，导致页引读不到原来的本机数据。
+
+2.0 保留浏览器里的书签，不再运行旧版的自动整理任务。需要回退时，沿用相同路径和个人资料，换回备份的文件。旧版任务可能恢复运行。参见 [0.1.9 说明](https://github.com/zxbdzh/yein/blob/v0.1.9/README.md) 和 [2.0 更新说明](docs/releases/2.0.0.md)。
+
+</details>
+
+## 找网页
+
+打开 [rembg](https://github.com/danielgatis/rembg)，切到另一个标签页，点页引，输入「抠图」。选中标有「已打开」的 rembg，按回车就回到了原标签。网页关了但留有书签时，回车会重新打开它。
+
+| 还记得什么 | 可以怎么搜 |
+| --- | --- |
+| 要做的事 | 搜「图片压缩」找 Squoosh，搜「文字识别」找 Tesseract |
+| 中文标题 | 标题里有「抠图工具」，输 `koutu` 或 `ktgj` 也能找到 |
+| 大概哪天用过 | 授权浏览历史后，按「今天」「昨天」或「更早」筛选 |
+| 自己写过的用途 | 搜「春招海报」，找回当时存下的配色 |
+
+没找到时，点「换个说法搜」，页引会在本机用相关词再找一遍。点「撤销换词」可回到原结果。没收藏又关掉的网页，需要有可用的本机浏览历史才可能找到。
+
+<details>
+<summary>用键盘找网页，或修改快捷键</summary>
+
+| 按键 | 操作 |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>空格</kbd> | 唤起搜索 |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | 选择网页 |
+| <kbd>→</kbd> / <kbd>←</kbd> | 展开或收起这条结果的线索 |
+| <kbd>Enter</kbd> | 切回已有标签，或重新打开网页 |
+| <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在新标签打开 |
+| <kbd>Esc</kbd> | 清空搜索词 |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> | 收藏当前网页 |
+
+Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。浏览器可能没分配建议的组合键，请以页引里显示的按键为准。去 `edge://extensions/shortcuts` 或 `chrome://extensions/shortcuts` 可以查看和修改。
+
+</details>
+
+## 收藏和补用途
+
+比如你在 [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 看中一套配色，打算用来做春招海报。点 **「收藏此页」** 就存好了书签。再点「补用途」，写下 **春招海报**，点「保存」。下次即使忘了网站叫什么，也能搜这四个字找回来。
+
+![在 Coolors 书签上写下「春招海报」，关掉标签，再搜同一句话重新打开原来的五色配色页](.github/assets/readme/usage-purpose.gif)
+
+- **已经收藏过**，打开原网页，清空搜索框，点「已收藏」就能补写或修改用途，不会重复收藏。浏览器的星标和 `Ctrl+D` 照常使用。
+- **想顺手存个链接**，在网页或链接上点右键，选「收藏此页」或「收藏此链接」。如果网页不允许显示提示，点工具栏图标继续。
+- **想换个目录**，可以看看页引根据已有书签给出的本机建议。只有点「移到」才会移动。没有合适的目录时，书签留在原处。
+
+## 可选设置
+
+从搜索框右侧的「…」打开「设置」。浏览历史、本机简述和 AI 都可以按需开启。
+
+<details>
+<summary>找回没收藏、已经关掉的网页</summary>
+
+开启「也搜浏览历史」，按浏览器提示授权。页引只搜索能确认来自这台设备的访问记录。收回授权后，只来自历史的结果和线索会消失。
+
+如果还想按页面简介搜索，可单独开启「本机简述」，需要历史和网站访问权限。普通网页在前台停留满 10 秒后，页引才会保存主标题和短简介，最多保留 30 天。可以排除指定网站，关闭功能或收回权限会清除简述。
+
+</details>
+
+<details>
+<summary>用自己的 AI 服务补搜，或商量书签放在哪儿</summary>
+
+在「模型」里填写兼容 OpenAI 的接口地址、模型名称和服务商要求的密钥。可以点「读取模型」选取名称，点「测试连接」检查配置。点「保存配置」，按浏览器提示授权。服务商可能收费。
+
+- 想多试几种说法，可以点 **「用模型补搜」**。每次确认后，页引只把当前搜索词发给模型，再用模型建议的词在本机搜索。
+- 想让模型推荐目录，单独勾选 **「收藏时让 AI 推荐目录」** 并保存。用页引收藏或点「已收藏」时，页引会请模型从已有目录中挑选。点「聊一聊」可以追问「为什么放这里」，也可以告诉它「这套配色是给春招用的」。最后由你决定是否点「移到」。
+
+开启推荐后，首次请求会发送网页标题、域名、候选目录路径、必要时的页面简介和正文开头最多 2,000 字。追问会带上问题和最近六轮对话，不再重发正文。右键收藏未打开的链接时，不访问目标页，也不发送来源页的标题、简介或正文。
+
+</details>
+
+## 隐私
+
+默认只搜书签和普通窗口的标签页。手写用途存在本机，删除对应书签或更换网址时会清除，清理浏览历史不会删掉用途。页引不会把手写用途、浏览历史或截图交给模型。模型密钥保存在本机，未额外加密。
+
+[隐私政策](docs/privacy.md) · [反馈问题](https://github.com/zxbdzh/yein/issues)
+
+## 开发
+
+使用 Node.js 22 和 pnpm 10.15.0。在仓库根目录执行以下命令。
+
+```sh
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-- **Chrome**：`chrome://extensions` → 启用开发者模式 → 加载已解压的扩展程序 → 选择 `.output/chrome-mv3`
-- **Edge**：`edge://extensions` → 启用开发人员模式 → 加载解压缩的扩展 → 选择同一目录
+在 Chromium 115 或更高版本中加载 `.output/chrome-mv3`。日常开发用 `pnpm dev`，生成压缩包用 `pnpm zip`。
 
-首次打开设置页会进入五步引导，每一步均可跳过；未配置模型时原生书签仍会立即保存。
+用 `pnpm typecheck` 和 `pnpm lint` 检查代码，`pnpm test` 运行单元和集成测试。安装好 Playwright 的 Chromium 后，用 `pnpm test:e2e` 验证搜索、切换标签和收藏。
 
-### 权限说明
-
-生产构建请求：`bookmarks` / `storage` / `tabs` / `scripting` + `<all_urls>` / `contextMenus` / `alarms` / `idle` / `sidePanel`；`notifications` 可选。API Key 以原值保存在 `chrome.storage.local`，模型请求直连你配置的服务商。详见 [权限与隐私](docs/privacy-and-permissions.md)。
-
-## 开发
-
-```powershell
-pnpm dev            # 开发
-pnpm typecheck      # 类型检查
-pnpm lint           # ESLint
-pnpm test           # vitest
-pnpm test:e2e       # Playwright（本地确定性夹具，无需真实 API Key）
-pnpm zip            # 打包发布产物
-```
-
-开发约定、测试结构和新增模型预置方法见 [开发指南](docs/development.md) 与 [模型协议](docs/model-protocols.md)。
-
-## 文档
-
-- [用户指南](docs/user-guide.md) · [开发指南](docs/development.md) · [架构说明](docs/architecture.md)
-- [收藏 Agent 设计](docs/design/2026-08-11-capture-agent.md) · [模型协议](docs/model-protocols.md)
-- [备份与恢复](docs/backup-and-restore.md) · [权限与隐私](docs/privacy-and-permissions.md)
-- [外部 AI / MCP 安装与使用](docs/mcp.md)：可选 Windows 本机组件，按目录授权的收藏检索与单条管理
-- [正文知识库](docs/knowledge.md)：可选正文保存、分块引用与本机向量检索
-- [性能基线](docs/testing/performance-baseline.md) · [Chrome 人工验收](docs/testing/manual-chrome.md) · [Edge 人工验收](docs/testing/manual-edge.md)
-
-</details>
+[术语表](GLOSSARY.md) · [本地搜索与模型边界](docs/adr/0001-local-search-and-query-only-expansion.md) · [早期设计记录](docs/design/2026-12-18-siftmark-2.0.md)
 
 ## 许可
 
-本仓库未授予页引源码的开源许可证。第三方代码、字体和素材保留各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+页引源码未授予开源许可证。第三方代码、字体和素材保留各自的许可，见 [第三方声明](THIRD_PARTY_NOTICES.md)。演示中的 [rembg](https://github.com/danielgatis/rembg) 和 [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 标识归各自权利人所有。
