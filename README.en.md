@@ -1,11 +1,12 @@
 <h1 align="center">
-  <img src="public/icons/yein-128.png" width="40" align="top" alt=""> PageCue
+  <img src="public/icons/yein-128.png" width="40" align="top" alt=""> PageCue (页引)
 </h1>
 
 <p align="center">
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
-  &nbsp; <a href="README.md">中文</a>
+  <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
+  <a href="README.md">中文</a>
 </p>
 
 <h3 align="center">Find pages by what they do.</h3>
@@ -130,7 +131,15 @@ The first recommendation request can include the title, domain, candidate folder
 - **Notes stay on this device.** Clearing history leaves them intact. Deleting a bookmark or changing its URL removes its note.
 - **PageCue excludes notes, browsing history and screenshots from model requests.** Model keys are stored locally without additional encryption.
 
-[Privacy policy (Chinese)](docs/privacy.md) · [Report an issue](https://github.com/zxbdzh/yein/issues)
+[Privacy policy (Chinese)](docs/privacy.md)
+
+## Feedback and contributions
+
+Check [existing issues](https://github.com/zxbdzh/yein/issues) and [release notes](https://github.com/zxbdzh/yein/releases) first. Remove private URLs, account details and keys before posting.
+
+- **[Report a bug](https://github.com/zxbdzh/yein/issues/new).** Missing a search result? Include a public URL, the query, what you saw and your browser version.
+- **[Suggest a feature](https://github.com/zxbdzh/yein/issues/new?title=Suggestion%3A%20).** Tell us what you were trying to do and where you got stuck.
+- **[Read the contributing guide](CONTRIBUTING.en.md).** Start with a wording fix or a search test. The guide covers the code, checks and pull requests.
 
 ## Development
 
@@ -157,3 +166,7 @@ Run `pnpm typecheck` and `pnpm lint` to check the code, then `pnpm test` for uni
 PageCue is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). You may copy, modify, distribute and sell the work under its terms unless you are Anthropic or another party excluded by Section 2. Redistributions must retain the copyright notice, permission notice and Section 2.
 
 Third-party code, fonts and assets retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.md). The [rembg](https://github.com/danielgatis/rembg) and [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) marks in the demos belong to their respective owners.
+
+<p align="center">
+  If PageCue helped you find a page again, <a href="https://github.com/zxbdzh/yein"><strong>give it a star on GitHub</strong></a>.
+</p>

@@ -3,9 +3,10 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
-  &nbsp; <a href="README.en.md">English</a>
+  <a href="https://github.com/zxbdzh/yein/stargazers"><img src="https://img.shields.io/github/stars/zxbdzh/yein?style=flat&amp;label=Star&amp;color=C8F24F" align="absmiddle" alt="GitHub Stars"></a>
+  <a href="README.en.md">English</a>
 </p>
 
 <h3 align="center">忘了名字，记得用途就好。</h3>
@@ -130,7 +131,15 @@ Mac 上用 <kbd>⌘</kbd> 替代 <kbd>Ctrl</kbd>。如果浏览器没有分配�
 - **手写用途留在本机。** 清理浏览历史不会删掉用途。删除对应书签或更改网址时，用途会一起清除。
 - **模型不会收到手写用途、浏览历史或截图。** 模型密钥保存在本机，未额外加密。
 
-[隐私政策](docs/privacy.md) · [反馈问题](https://github.com/zxbdzh/yein/issues)
+[隐私政策](docs/privacy.md)
+
+## 反馈与贡献
+
+先看看[已有问题](https://github.com/zxbdzh/yein/issues)和[版本记录](https://github.com/zxbdzh/yein/releases)。提交前请隐去私人网址、账号和密钥。
+
+- **[反馈问题](https://github.com/zxbdzh/yein/issues/new)**：哪个词没搜到你想找的网页？给一个公开网址，附上搜索词、实际结果和浏览器版本。
+- **[提出建议](https://github.com/zxbdzh/yein/issues/new?title=%E5%BB%BA%E8%AE%AE%EF%BC%9A)**：说说你当时想做什么，哪一步不顺手。
+- **[贡献指南](CONTRIBUTING.md)**：从改一句文案、补一个搜索用例开始。指南里有源码位置、验证方法和提 PR 的步骤。
 
 ## 开发
 
@@ -157,3 +166,7 @@ pnpm build
 页引采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。除第 2 条列出的 Anthropic 等主体外，使用者可按协议复制、修改、分发和商用。再分发时须保留版权声明、许可声明和第 2 条限制。
 
 第三方代码、字体和素材保留各自的许可，见 [第三方声明](THIRD_PARTY_NOTICES.md)。演示中的 [rembg](https://github.com/danielgatis/rembg) 和 [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 标识归各自权利人所有。
+
+<p align="center">
+  如果页引帮你找回了那个网页，欢迎在 <a href="https://github.com/zxbdzh/yein"><strong>GitHub 上点个 Star</strong></a>。
+</p>
