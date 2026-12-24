@@ -700,7 +700,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
 
       <footer className="ft">
         <div className="keys">
-          <img src="/icons/siftmark-32.png" alt="页引" width="18" height="18" />
+          <img src="/icons/yein-32.png" alt="页引" width="18" height="18" />
           {current && <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>}
           {current && <span>{expanded ? <><kbd>←</kbd>收起</> : <><kbd>→</kbd>详情</>}</span>}
           {text && <span><kbd>Esc</kbd>清空</span>}

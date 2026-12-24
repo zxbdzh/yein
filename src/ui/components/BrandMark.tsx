@@ -1,5 +1,5 @@
 import type { ImgHTMLAttributes } from 'react';
-import brandMarkUrl from '../../../assets/icons/siftmark-128.png?inline';
+import brandMarkUrl from '../../../assets/icons/yein-128.png?inline';
 
 interface BrandMarkProps
   extends Omit<

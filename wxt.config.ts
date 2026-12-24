@@ -2,10 +2,10 @@ import { defineConfig } from 'wxt';
 import { version } from './package.json';
 
 const extensionIcons = {
-  16: 'icons/siftmark-16.png',
-  32: 'icons/siftmark-32.png',
-  48: 'icons/siftmark-48.png',
-  128: 'icons/siftmark-128.png'
+  16: 'icons/yein-16.png',
+  32: 'icons/yein-32.png',
+  48: 'icons/yein-48.png',
+  128: 'icons/yein-128.png'
 };
 
 export default defineConfig({

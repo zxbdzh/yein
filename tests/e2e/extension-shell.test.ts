@@ -22,16 +22,16 @@ test('loads the current popup, manager, options, side panel, and worker', async 
     })
   ).toEqual({
     icons: {
-      16: 'icons/siftmark-16.png',
-      32: 'icons/siftmark-32.png',
-      48: 'icons/siftmark-48.png',
-      128: 'icons/siftmark-128.png'
+      16: 'icons/yein-16.png',
+      32: 'icons/yein-32.png',
+      48: 'icons/yein-48.png',
+      128: 'icons/yein-128.png'
     },
     actionIcons: {
-      16: 'icons/siftmark-16.png',
-      32: 'icons/siftmark-32.png',
-      48: 'icons/siftmark-48.png',
-      128: 'icons/siftmark-128.png'
+      16: 'icons/yein-16.png',
+      32: 'icons/yein-32.png',
+      48: 'icons/yein-48.png',
+      128: 'icons/yein-128.png'
     }
   });
   await expect(popup.getByRole('tab', { name: /任务/ })).toHaveAttribute(

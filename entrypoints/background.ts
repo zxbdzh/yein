@@ -78,7 +78,7 @@ import {
 } from '../src/platform/chrome/sleep-review-scheduler';
 import { VisitAggregator } from '../src/health/visit-aggregator';
 import { normalizeUrlConservatively } from '../src/health/url-normalization';
-import notificationIcon from '../assets/icons/siftmark-128.png?url';
+import notificationIcon from '../assets/icons/yein-128.png?url';
 import { DexieOperationRepository } from '../src/operations/operation-repository';
 import { BookmarkCommandService } from '../src/operations/bookmark-command-service';
 import {

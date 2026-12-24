@@ -369,7 +369,7 @@ export default function App() {
   return (
     <main className="page">
       <header className="hd">
-        <img src="/icons/siftmark-48.png" width="28" height="28" alt="" />
+        <img src="/icons/yein-48.png" width="28" height="28" alt="" />
         <h1>页引 设置</h1>
         <span className="ver">{appVersion}</span>
       </header>

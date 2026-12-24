@@ -44,7 +44,7 @@ try {
         $sourceImage.Height,
         [System.Drawing.GraphicsUnit]::Pixel
       )
-      $outputPath = Join-Path $publicIconDirectory "siftmark-$size.png"
+      $outputPath = Join-Path $publicIconDirectory "yein-$size.png"
       $bitmap.Save($outputPath, [System.Drawing.Imaging.ImageFormat]::Png)
     }
     finally {
@@ -57,4 +57,4 @@ finally {
   $sourceImage.Dispose()
 }
 
-Copy-Item -LiteralPath (Join-Path $publicIconDirectory 'siftmark-128.png') -Destination (Join-Path $assetIconDirectory 'siftmark-128.png') -Force
+Copy-Item -LiteralPath (Join-Path $publicIconDirectory 'yein-128.png') -Destination (Join-Path $assetIconDirectory 'yein-128.png') -Force
