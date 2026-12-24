@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Siftmark source code itself is not offered under an open-source license. The following third-party packages, fonts, icons, and their transitive runtime dependencies retain their own licenses. Versions are resolved from `pnpm-lock.yaml` for the `0.1.0` production dependency graph.
+PageCue source code itself is not offered under an open-source license. The following third-party packages, fonts, icons, and their transitive runtime dependencies retain their own licenses. Versions are resolved from `pnpm-lock.yaml` for the `0.1.0` production dependency graph.
 
 ## Fonts (SIL Open Font License 1.1)
 
@@ -20,7 +20,7 @@ License text: <https://www.apache.org/licenses/LICENSE-2.0>
 - `lucide-react@0.468.0`
 - `inherits@2.0.4`
 
-Copyright notices and the ISC permission/disclaimer text are retained in the installed packages. Lucide icons used by Siftmark remain under the Lucide ISC license.
+Copyright notices and the ISC permission/disclaimer text are retained in the installed packages. Lucide icons used by PageCue remain under the Lucide ISC license.
 
 ## MIT License
 
@@ -52,12 +52,12 @@ Individual copyright holders are listed in the corresponding installed package `
 
 ## Dual/Combined Licenses
 
-- `jszip@3.10.1`: MIT OR GPL-3.0-or-later. Siftmark uses JSZip under the MIT option. <https://github.com/Stuk/jszip/blob/main/LICENSE.markdown>
+- `jszip@3.10.1`: MIT OR GPL-3.0-or-later. PageCue uses JSZip under the MIT option. <https://github.com/Stuk/jszip/blob/main/LICENSE.markdown>
 - `pako@1.0.11`: MIT AND Zlib. Both notices are retained by the package. <https://github.com/nodeca/pako/blob/master/LICENSE>
 
 ## Original Project Assets
 
-The Siftmark brand mark and JSON animation assets under `assets/` were created for this project and are not MarkAI assets. UI symbols supplied by Lucide are covered by the ISC notice above. No remote font, icon, animation, or image CDN is used at runtime.
+The PageCue brand mark and JSON animation assets under `assets/` were created for this project and are not MarkAI assets. UI symbols supplied by Lucide are covered by the ISC notice above. No remote font, icon, animation, or image CDN is used at runtime.
 
 ## Verification
 

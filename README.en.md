@@ -1,26 +1,26 @@
 <div align="center">
 
-<img src="assets/icons/siftmark-128.png" alt="Siftmark" width="96" height="96" />
+<img src="assets/icons/yein-128.png" alt="PageCue" width="96" height="96" />
 
-# Siftmark
+# PageCue
 
 [中文](README.md)
 
-**2.2 · Discuss a folder suggestion with AI. Only a click moves your bookmark.**
+**2.0 · Discuss a folder suggestion with AI. Only a click moves your bookmark.**
 
 </div>
 
-Click the extension or use its assigned shortcut (suggested `Ctrl+Shift+K`). Search bookmarks and open tabs together. Use the arrow keys to select a result and inspect its details, then press Enter to switch to the tab or open the page.
+Click the extension icon or use the shortcut assigned by the browser to open search. Type a keyword to try it. Use the arrow keys to select a page, press `→` to expand its clues and `←` to collapse them, then press Enter to switch to the tab or open the page. The suggested shortcut is `Ctrl+Shift+Space`; the search box shows the actual key.
 
-Save the current page from the popup or use `Ctrl+Shift+S` if assigned. The context menu also saves links. The browser bookmark is saved immediately. Add a short purpose to search for later, or click the suggested folder to move the bookmark. Ignoring the suggestion leaves the bookmark in place.
+Save the current page from the search box, or save a page or a link from the context menu. The default shortcut for saving the current page is `Ctrl+Shift+H`; check or change it at `edge://extensions/shortcuts`. The bookmark is saved to the browser immediately. Add a short purpose, such as "给商品图换白底", and you can search for that sentence later. By default the folder is suggested locally; ignoring the suggestion leaves the bookmark in place.
 
 Folder suggestions use local data by default. To get AI suggestions, enable them separately in model settings and save. Ask why a folder fits or explain what you plan to use the page for. To revisit an existing bookmark, open its page and click the saved indicator in the popup. This requests a fresh suggestion when AI is enabled and keeps the original bookmark. Only a click on the suggested destination moves it.
 
-When enabled, saving through the extension sends the page title, domain, candidate folder paths and, for a short or generic title, the page’s own description if available. Follow-ups include your question and recent turns. Saving a link leaves the target unopened and omits the source page’s title and description. Private purpose notes, history, page bodies and screenshots stay out of the request.
+When enabled, saving through the extension sends the page title, domain, candidate folder paths, the page description when needed, and the first 2,000 characters of the page body (first suggestion only). Follow-ups include your question and recent turns and do not resend the body. Saving a link from the context menu does not open the target page and sends no title or description from the source page. Purpose notes, browsing history and screenshots are never sent. See the [privacy policy](docs/privacy.md) (Chinese).
 
 The shortcut and context menu use temporary access to show a prompt on the current page. If the site blocks it, open the extension to continue. You can also add a purpose to a page saved via the browser star or `Ctrl+D`. Purpose notes stay on this device until cleared or the bookmark is deleted or its URL changes. Clearing history leaves them intact.
 
-History is optional and only confirmed local visits qualify. Separately enabled page summaries require 10 seconds in the foreground and expire within 30 days. Local expansion works offline. Only an explicit model search sends the current query with fixed instructions to your configured endpoint. Model settings and summaries stay in a separate local database without additional encryption.
+History is optional and only confirmed local visits qualify. Separately enabled page summaries require 10 seconds in the foreground and expire within 30 days. The alternative-wording search runs locally; only a confirmed model search sends the current query to your configured endpoint. Model settings and summaries are stored separately on this device without additional encryption.
 
 ## Try it locally
 
@@ -28,7 +28,7 @@ With Node.js 22 and pnpm 10.15.0, run `pnpm install --frozen-lockfile` and `pnpm
 
 Keep the same profile and extension ID when testing upgrades or rollbacks. Loading a different path can change the ID. Uninstalling removes local data. Version 2.0 leaves previous tasks dormant. Older builds may resume them on rollback.
 
-[Design and acceptance criteria (Chinese)](docs/design/2026-12-18-siftmark-2.0.md)
+[Design and acceptance criteria (Chinese)](docs/design/2026-12-18-siftmark-2.0.md) · [Local search and model boundary (Chinese)](docs/adr/0001-local-search-and-query-only-expansion.md)
 
 <details>
 <summary>Archived 0.1.x documentation for rollback</summary>
@@ -60,8 +60,8 @@ Current version `0.1.4`, developer-mode build only — not submitted to the Chro
 Requires Node.js 22 + pnpm 10:
 
 ```powershell
-git clone https://github.com/zxbdzh/Siftmark.git
-cd Siftmark
+git clone https://github.com/zxbdzh/yein.git
+cd yein
 corepack enable
 pnpm install --frozen-lockfile
 pnpm build
@@ -101,4 +101,4 @@ See the [development guide](docs/development.md) and [model protocols](docs/mode
 
 ## License
 
-No open-source license is granted for the Siftmark source code. Third-party code, fonts and assets keep their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+No open-source license is granted for the PageCue source code. Third-party code, fonts and assets keep their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

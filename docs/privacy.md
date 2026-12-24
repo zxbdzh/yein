@@ -84,4 +84,4 @@
 
 ## 联系方式
 
-问题请提交到 GitHub：https://github.com/zxbdzh/siftmark/issues
+问题请提交到 GitHub：https://github.com/zxbdzh/yein/issues

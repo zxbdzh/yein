@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/icons/siftmark-128.png" alt="Siftmark" width="96" height="96" />
+<img src="assets/icons/yein-128.png" alt="页引" width="96" height="96" />
 
-# Siftmark
+# 页引
 
 [English](README.en.md)
 
@@ -70,8 +70,8 @@
 要求 Node.js 22 + pnpm 10：
 
 ```powershell
-git clone https://github.com/zxbdzh/Siftmark.git
-cd Siftmark
+git clone https://github.com/zxbdzh/yein.git
+cd yein
 corepack enable
 pnpm install --frozen-lockfile
 pnpm build
@@ -112,4 +112,4 @@ pnpm zip            # 打包发布产物
 
 ## 许可
 
-本仓库未授予 Siftmark 源码的开源许可证。第三方代码、字体和素材保留各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本仓库未授予页引源码的开源许可证。第三方代码、字体和素材保留各自许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
