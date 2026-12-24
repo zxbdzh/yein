@@ -1,49 +1,47 @@
-# <img src="public/icons/yein-128.png" width="44" height="44" align="middle" alt=""> PageCue (页引) · Find pages by what they do
+<h1 align="center">
+  <img src="public/icons/yein-128.png" width="40" align="top" alt=""> PageCue
+</h1>
 
-[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-C8F24F)](LICENSE)
+<p align="center">
+  <a href="https://github.com/zxbdzh/yein/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-v2.0.0-34483B" align="absmiddle" alt="Release v2.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-C8F24F" align="absmiddle" alt="License: MITNC-1.0"></a>
+  &nbsp; <a href="README.md">中文</a>
+</p>
 
-What was that site for removing backgrounds? Type **抠图** (remove a background) in PageCue and look for `danielgatis/rembg` among your bookmarks and open tabs. Press Enter to jump back to the tab you were using.
+<h3 align="center">Find pages by what they do.</h3>
 
-[![Search for 抠图, select rembg with the hint 移除图片背景 (remove an image background), then press Enter to switch to the open tab](.github/assets/readme/usage-flow.gif)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4 "Download the 30-second video")
+<p align="center">
+  Search bookmarks and open tabs in Chinese. Type <strong>抠图</strong> (remove a background) to find <strong>rembg</strong>.<br>
+  Runs locally in Edge and Chrome. No account or API key needed.
+</p>
 
-**[Download the 30-second video · 1080p · Chinese audio and subtitles](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4)**
+<p align="center">
+  <strong><a href="#install">Install</a></strong> ·
+  <a href="#demos">Demos</a> ·
+  <a href="https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4">Download&nbsp;30s&nbsp;video</a>
+</p>
 
-**Remember the task, even if you forget the name.** Search runs on your device. No account or API key is required. The demo uses sample tabs. The extension appears as **页引** in your browser and its interface is in Chinese.
-
-[Download v2.0.0](https://github.com/zxbdzh/yein/releases/tag/v2.0.0) · [Install](#install) · [Search](#search) · [Save a page](#save-a-page) · [Settings](#settings) · [Privacy](#privacy) · [Development](#development) · [中文](README.md)
-
-## Install
-
-**The Microsoft Edge Add-ons listing is pending.** For now, use the same GitHub package for Edge and Chrome.
-
-1. Download [yein-2.0.0-chromium.zip](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip) and extract it to a folder you plan to keep.
-2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome and enable **Developer mode**.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. Pin the extension and click the lime green icon to search.
-
-<details>
-<summary>Upgrading an unpacked copy from 0.1.x</summary>
-
-Back up the old extension folder and note its extension ID. **Keep the existing installation.** Disable it, replace the files at the original path, then reload and enable the extension in the same browser profile. Check that the ID is unchanged. A different path can give the extension a new ID and cut off access to its previous local data.
-
-Your browser bookmarks stay in place. Version 2.0 stops the old automatic filing tasks. To roll back, restore the previous files at the same path in the same profile. The old tasks may resume. See the [0.1.9 guide](https://github.com/zxbdzh/yein/blob/v0.1.9/README.en.md) and [2.0 release notes](docs/releases/2.0.0.md) (Chinese).
-
-</details>
+<p align="center" id="demos">
+  <a href="https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4" title="Download the 30-second video · 1080p · Chinese audio and subtitles"><img src=".github/assets/readme/usage-flow.gif" width="800" alt="Search sample tabs for 抠图 and press Enter to return to rembg. Click to download the 30-second video."></a>
+</p>
 
 ## Search
 
-To try the first demo, open [rembg](https://github.com/danielgatis/rembg), switch to another tab, then search for **抠图** in 页引. Press Enter on the result marked **已打开** (already open). If the page is bookmarked and its tab has closed, Enter opens it again.
+**Switch back to an open tab.** Open [rembg](https://github.com/danielgatis/rembg), then switch to another tab. Open PageCue, type **抠图** and select the result marked **已打开** (already open). Press <kbd>Enter</kbd> to return to that tab.
+
+**Reopen a closed tab.** If you saved a bookmark, Enter opens it again. For a closed page you never saved, you’ll need [history search](#settings) and a visit recorded on this device.
 
 | What you remember | What to try |
 | --- | --- |
 | A task | Search for 图片压缩 (compress images) to find Squoosh or 文字识别 (recognize text) to find Tesseract |
-| A Chinese title | Type `koutu` or the initials `ktgj` to find 抠图工具 |
-| When you used it | With history access, filter by today, yesterday or earlier |
-| A note you wrote | Search for 春招海报 (spring recruitment poster) to recover the palette you saved |
+| The sound of a Chinese title | Type `koutu` or the initials `ktgj` to match 抠图工具 |
+| Why you saved it | Search for 春招海报 (spring recruitment poster) to find [the palette you picked](#save-a-page) |
+| When you visited | [Enable history search](#settings), then filter by today, yesterday or earlier |
 
-Try **换个说法搜** to include related terms locally. **撤销换词** restores the original results. A closed page with no bookmark needs an available local history entry to appear.
+No match? **换个说法搜** tries related terms on your device. **撤销换词** restores the original results.
 
 <details>
-<summary>Keyboard controls and changing shortcuts</summary>
+<summary>Keyboard controls and shortcuts</summary>
 
 | Key | Action |
 | --- | --- |
@@ -61,46 +59,83 @@ On Mac, use <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>. The browser may assign d
 
 ## Save a page
 
-Found a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) for a recruitment poster? Click **收藏此页** to bookmark it immediately. Choose **补用途**, type **春招海报** and click **保存**. You can now find it by that phrase even if the site’s name slips your mind.
+**Find a palette by the project you saved it for.**
 
-![Save a Coolors palette with the note 春招海报, close the tab, then search for the note and reopen the same palette](.github/assets/readme/usage-purpose.gif)
+Pick a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) and click **收藏此页** (bookmark this page). Choose **补用途** (add a note), type **春招海报** (spring recruitment poster) and click **保存** (save). Close the tab. Search for **春招海报** to reopen that exact palette.
 
-- **Already bookmarked?** Open the page, clear the query and click **已收藏** to add or edit a note. This keeps the original bookmark. The browser star and `Ctrl+D` still work.
-- **Saving a link?** Right-click a page or link and choose **收藏此页** or **收藏此链接**. If the site blocks the prompt, click the toolbar icon to continue.
-- **Choosing a folder?** Local suggestions use your existing bookmarks. The bookmark stays put until you click **移到** (move).
+<p align="center">
+  <img src=".github/assets/readme/usage-purpose.gif" width="800" alt="Save a Coolors palette with the note 春招海报, close the tab, then search for the note to reopen the same palette.">
+</p>
+
+<details>
+<summary>Edit a note, save a link or change folders</summary>
+
+- **Edit a note.** Open the bookmarked page, clear the search box and click **已收藏** (bookmarked). This keeps the original bookmark. The browser star and <kbd>Ctrl</kbd> + <kbd>D</kbd> still work.
+- **Save a link.** Right-click a page or link and choose **收藏此页** (bookmark this page) or **收藏此链接** (bookmark this link). If the site blocks the prompt, click the toolbar icon to continue.
+- **Change folders.** PageCue suggests folders on your device based on existing bookmarks. The bookmark stays put until you click **移到** (move).
+
+</details>
+
+## Install
+
+**[Download PageCue v2.0.0 (ZIP)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/yein-2.0.0-chromium.zip)** for Edge or Chrome. The Edge Add-ons listing is still pending.
+
+1. **Extract the ZIP** to a permanent folder. Don’t move or delete it after installation.
+2. **Enable Developer mode** at `edge://extensions` in Edge or `chrome://extensions` in Chrome.
+3. **Click Load unpacked.** Select the folder that directly contains `manifest.json`.
+
+The extension appears as **页引** and the interface is in Chinese. Pin it to the toolbar. Click the lime green icon or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> to [try your first search](#search).
+
+<details>
+<summary>Upgrading from 0.1.x or rolling back? Back up first. Don’t uninstall.</summary>
+
+1. Back up the extension folder and note its ID. **Disable the old extension without removing it.**
+2. Replace the files at the original path. Reload and enable the extension in the same browser profile.
+3. Check that the ID hasn’t changed. Loading from another folder can give the extension a new ID and cut off access to your local data.
+
+Your bookmarks stay in place. Version 2.0 stops the old automatic filing tasks. To roll back, restore the backup at the same path in the same profile. The old tasks may resume.
+
+[0.1.9 guide](https://github.com/zxbdzh/yein/blob/v0.1.9/README.en.md) · [2.0 release notes (Chinese)](docs/releases/2.0.0.md)
+
+</details>
 
 ## Settings
 
-Open **… → 设置** from the search panel. History, page summaries and AI features are optional.
+Open **… → 设置** (settings) in the search panel. **By default, PageCue searches only bookmarks and tabs in regular windows.**
 
 <details>
 <summary>Find closed pages you never bookmarked</summary>
 
-Enable **也搜浏览历史** and grant access. Only visits confirmed to be local to this device qualify. Revoking access removes history-only results and clues.
+Enable **也搜浏览历史** (search history) and grant access. PageCue only searches visits it can verify came from this device. Revoking access removes results and clues that came solely from history.
 
-You can also turn on **本机简述**. This requires history and site access. After an eligible page spends 10 seconds in the foreground, the extension stores its main heading and short description locally for up to 30 days. You can exclude sites. Turning the feature off or revoking access clears the summaries.
+To search page descriptions, also enable **本机简述** (local summaries). This requires history and site access. After an eligible page spends 10 seconds in the foreground, PageCue stores its main heading and a short description locally for up to 30 days. You can exclude sites. Turning the feature off or revoking access clears the summaries.
 
 </details>
 
 <details>
-<summary>Ask your own AI provider for search terms or a folder suggestion</summary>
+<summary>Ask your own AI provider for search terms or folder suggestions</summary>
 
-In **模型**, enter an OpenAI-compatible endpoint, model name and key if required. You can load models with **读取模型** and test the connection with **测试连接**. Click **保存配置** and grant access when prompted. Your provider may charge for requests.
+In **模型** (model), enter an OpenAI-compatible endpoint, a model name and a key if required. Use **读取模型** to list models and **测试连接** to test the connection. Click **保存配置** to save and grant access when prompted. Your provider may charge for requests.
 
-- **用模型补搜** sends the current query after you confirm each time. The extension searches for the suggested terms on your device.
-- To get folder suggestions, enable **收藏时让 AI 推荐目录** separately and save. Saving through 页引 or clicking **已收藏** now requests a suggestion. Click **聊一聊** to ask why a folder fits or explain your plans. Only existing folders are suggested. Click **移到** to move the bookmark.
+**Search terms.** Each time you click **用模型补搜** and confirm, PageCue sends only the current query to the model. It searches for the suggested terms on your device.
 
-The first recommendation request can include the title, domain, candidate folder paths, a description if needed and up to the first 2,000 characters of page text. Follow-ups include your question and up to six recent exchanges without resending the page text. Saving an unopened link via the context menu leaves the target unopened and excludes the source page’s title, description and text.
+**Folder suggestions.** Enable **收藏时让 AI 推荐目录** separately and save. Bookmarking through PageCue or clicking **已收藏** requests a suggestion from your existing folders. Click **聊一聊** to ask why a folder fits or explain your plans. Only **移到** moves the bookmark.
+
+The first recommendation request can include the title, domain, candidate folder paths, a description if needed and up to the first 2,000 characters of page text. Follow-ups include your question and up to six recent exchanges without resending the page text. When you save an unopened link from the context menu, PageCue doesn’t visit the target or send the source page’s title, description or text.
 
 </details>
 
 ## Privacy
 
-By default, search covers bookmarks and ordinary tabs. Notes stay on this device until cleared, the bookmark is deleted or its URL changes. Clearing history leaves notes intact. Notes, history and screenshots are excluded from model requests. Model keys are stored locally without additional encryption.
+- **Notes stay on this device.** Clearing history leaves them intact. Deleting a bookmark or changing its URL removes its note.
+- **PageCue excludes notes, browsing history and screenshots from model requests.** Model keys are stored locally without additional encryption.
 
 [Privacy policy (Chinese)](docs/privacy.md) · [Report an issue](https://github.com/zxbdzh/yein/issues)
 
 ## Development
+
+<details>
+<summary>Build from source, test and package</summary>
 
 Use Node.js 22 and pnpm 10.15.0. Run these commands from the repository root.
 
@@ -112,6 +147,8 @@ pnpm build
 Load `.output/chrome-mv3` in Chromium 115 or later. Use `pnpm dev` for development and `pnpm zip` for a distribution archive.
 
 Run `pnpm typecheck` and `pnpm lint` to check the code, then `pnpm test` for unit and integration tests. With Playwright’s Chromium installed, `pnpm test:e2e` checks search, tab switching and saving bookmarks.
+
+</details>
 
 [Glossary](GLOSSARY.md) · [Local search and model access](docs/adr/0001-local-search-and-query-only-expansion.md) · [Early design notes](docs/design/2026-12-18-siftmark-2.0.md) (Chinese)
 
