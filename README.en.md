@@ -4,6 +4,8 @@ What was that site for removing backgrounds? Type **抠图** (remove a backgroun
 
 ![Search for 抠图, select rembg with the hint 移除图片背景 (remove an image background), then press Enter to switch to the open tab](.github/assets/readme/usage-flow.gif)
 
+[Download the 30-second video (1080p, Chinese audio and subtitles)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4)
+
 **Remember the task, even if you forget the name.** Search runs on your device. No account or API key is required. The demo uses sample tabs. The extension appears as **页引** in your browser and its interface is in Chinese.
 
 [Download v2.0.0](https://github.com/zxbdzh/yein/releases/tag/v2.0.0) · [Install](#install) · [Search](#search) · [Save a page](#save-a-page) · [Settings](#settings) · [Privacy](#privacy) · [Development](#development) · [中文](README.md)

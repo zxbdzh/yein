@@ -4,6 +4,8 @@
 
 ![搜「抠图」，选中显示「移除图片背景」的 rembg，回车切回原标签](.github/assets/readme/usage-flow.gif)
 
+[下载 30 秒宣传片原片（1080p，含中文字幕）](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4)
+
 **忘了名字，记得用途就好。** 页引在本机搜索，装好就能用，无需账号或 AI 密钥。动图使用的是示例标签页。
 
 [下载 v2.0.0](https://github.com/zxbdzh/yein/releases/tag/v2.0.0) · [安装](#安装) · [找网页](#找网页) · [收藏和补用途](#收藏和补用途) · [可选设置](#可选设置) · [隐私](#隐私) · [开发](#开发) · [English](README.en.md)
