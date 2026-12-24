@@ -1,5 +1,7 @@
 # <img src="public/icons/yein-128.png" width="44" height="44" align="middle" alt=""> 页引 · 按用途找网页
 
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-C8F24F)](LICENSE)
+
 「上回那个抠图的网站，叫什么来着？」在页引里搜 **抠图**，就能从书签和打开的标签页里找到 `danielgatis/rembg`。按下回车，回到刚才用过的那一页。
 
 [![搜「抠图」，选中显示「移除图片背景」的 rembg，回车切回原标签](.github/assets/readme/usage-flow.gif)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4 "下载 30 秒宣传片")

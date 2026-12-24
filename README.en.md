@@ -1,5 +1,7 @@
 # <img src="public/icons/yein-128.png" width="44" height="44" align="middle" alt=""> PageCue (页引) · Find pages by what they do
 
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-C8F24F)](LICENSE)
+
 What was that site for removing backgrounds? Type **抠图** (remove a background) in PageCue and look for `danielgatis/rembg` among your bookmarks and open tabs. Press Enter to jump back to the tab you were using.
 
 [![Search for 抠图, select rembg with the hint 移除图片背景 (remove an image background), then press Enter to switch to the open tab](.github/assets/readme/usage-flow.gif)](https://github.com/zxbdzh/yein/releases/download/v2.0.0/Yein-30s-v1.mp4 "Download the 30-second video")
