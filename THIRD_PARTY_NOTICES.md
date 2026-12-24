@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-PageCue source code itself is not offered under an open-source license. The following third-party packages, fonts, icons, and their transitive runtime dependencies retain their own licenses. Versions are resolved from `pnpm-lock.yaml` for the `0.1.0` production dependency graph.
+PageCue’s own code is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). The following third-party packages, fonts, icons, and their transitive runtime dependencies retain their own licenses. Versions are resolved from `pnpm-lock.yaml` for the `0.1.0` production dependency graph.
 
 ## Fonts (SIL Open Font License 1.1)
 

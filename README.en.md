@@ -115,4 +115,6 @@ Run `pnpm typecheck` and `pnpm lint` to check the code, then `pnpm test` for uni
 
 ## License
 
-The source code of 页引 has no open-source license. Third-party code, fonts and assets retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.md). The [rembg](https://github.com/danielgatis/rembg) and [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) marks in the demos belong to their respective owners.
+PageCue is licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). You may copy, modify, distribute and sell the work under its terms unless you are Anthropic or another party excluded by Section 2. Redistributions must retain the copyright notice, permission notice and Section 2.
+
+Third-party code, fonts and assets retain their respective licenses. See [third-party notices](THIRD_PARTY_NOTICES.md). The [rembg](https://github.com/danielgatis/rembg) and [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) marks in the demos belong to their respective owners.

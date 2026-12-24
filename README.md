@@ -115,4 +115,6 @@ pnpm build
 
 ## 许可
 
-页引源码未授予开源许可证。第三方代码、字体和素材保留各自的许可，见 [第三方声明](THIRD_PARTY_NOTICES.md)。演示中的 [rembg](https://github.com/danielgatis/rembg) 和 [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 标识归各自权利人所有。
+页引采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。除第 2 条列出的 Anthropic 等主体外，使用者可按协议复制、修改、分发和商用。再分发时须保留版权声明、许可声明和第 2 条限制。
+
+第三方代码、字体和素材保留各自的许可，见 [第三方声明](THIRD_PARTY_NOTICES.md)。演示中的 [rembg](https://github.com/danielgatis/rembg) 和 [Coolors](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 标识归各自权利人所有。
