@@ -428,6 +428,21 @@
   list-style: none;
 }
 
+.se-chat, .save-slot { overscroll-behavior: contain; }
+:is(.se-chat, .save-slot)::-webkit-scrollbar { width: 8px; }
+:is(.se-chat, .save-slot)::-webkit-scrollbar-track { background: transparent; }
+:is(.se-chat, .save-slot)::-webkit-scrollbar-button { display: none; }
+:is(.se-chat, .save-slot)::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg3) 45%, transparent) padding-box;
+}
+:is(.se-chat, .save-slot)::-webkit-scrollbar-thumb:hover { background-color: var(--fg3); }
+
+.se-create { display: grid; gap: 7px; color: var(--fg2); font-size: 12px; overflow-wrap: anywhere; }
+.se-create label { display: flex; align-items: center; gap: 8px; }
+.se-create .se-move { flex: 1; justify-content: center; }
+.se-create [role="alert"] { color: var(--danger); }
 .se-chat p {
   margin: 0;
   overflow-wrap: anywhere;
