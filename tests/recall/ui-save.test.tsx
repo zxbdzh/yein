@@ -35,6 +35,27 @@ describe('收藏编辑器', () => {
     Object.defineProperty(document, 'referrer', { value: '', configurable: true });
   });
 
+  it('浮窗说明变高时不在尺寸通知内改动祖先高度，下一帧采用最新尺寸', async () => {
+    let resize!: (height: number) => void;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(notify: (entries: { borderBoxSize: ResizeObserverSize[] }[]) => void) {
+        resize = blockSize => notify([{ borderBoxSize: [{ inlineSize: 314, blockSize }] }]);
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const { container } = render(<SaveEditor toast saved={base} onEdit={vi.fn()} onClose={vi.fn()} />);
+    const stage = container.querySelector<HTMLElement>('.se-stage')!;
+    resize(35);
+    await new Promise(requestAnimationFrame);
+    expect(stage.style.height).toBe('35px');
+    resize(36);
+    resize(42);
+    expect(stage.style.height).toBe('35px');
+    await new Promise(requestAnimationFrame);
+    expect(stage.style.height).toBe('42px');
+  });
+
   it('显示收藏状态、当前文件夹和目标标题，初始不抢焦点', () => {
     const { onEdit } = renderEditor();
     expect(screen.getByText('已收藏')).toBeVisible();

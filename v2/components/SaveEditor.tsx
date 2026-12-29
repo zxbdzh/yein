@@ -188,12 +188,21 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
   useLayoutEffect(() => {
     const box = stage.current!;
     if (!window.ResizeObserver) return;
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
       const size = entry?.borderBoxSize[0];
-      if (size?.inlineSize) box.style.height = size.blockSize + 'px';
+      // 浮窗还在观察根节点；同步改祖先高度会让本轮根节点通知无法送达。
+      cancelAnimationFrame(frame);
+      if (!size?.inlineSize) return;
+      frame = requestAnimationFrame(() => {
+        box.style.height = size.blockSize + 'px';
+      });
     });
     observer.observe(box.firstElementChild!, { box: 'border-box' });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   // 只有保存成功才收起输入框，失败或中途移动文件夹都留着草稿。
