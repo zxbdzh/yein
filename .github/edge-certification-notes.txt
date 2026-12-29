@@ -1,0 +1,6 @@
+页引 (Yein) helps people find and organize saved pages. Core features require no account, login or subscription. The interface is in Simplified Chinese.
+
+1. Open an ordinary HTTPS page in Edge. Click the extension icon or press Ctrl+Shift+Space to search bookmarks and open tabs. Enter opens a result and Esc closes the panel.
+2. Right-click the page and choose 收藏此页 or press Ctrl+Shift+H. In the save card, click 补用途 to add a note. Search for that note. If the card suggests a folder, click 移到 to move the bookmark. Shortcuts can be checked at edge://extensions/shortcuts.
+3. Open Extension options from edge://extensions. History search and local page summaries are optional and disabled by default.
+4. Optional AI features require the tester's own OpenAI-compatible endpoint, model and credentials if required by that provider. There is no bundled AI service or developer account. Save the configuration and grant access to that host. Use 用模型补搜 to expand a search. To test folder suggestions, also enable 收藏时让 AI 推荐目录 and save. Bookmark a public page, click 聊一聊 and enter 新建一个设计参考目录. Check the parent, edit the name and click 新建并移入 to create the folder and move the bookmark. Cancel to leave it in place.

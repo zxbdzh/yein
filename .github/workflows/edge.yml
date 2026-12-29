@@ -1,0 +1,77 @@
+name: Edge Add-ons submission
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      submit:
+        required: true
+        type: boolean
+    secrets:
+      EDGE_CLIENT_ID:
+        required: true
+      EDGE_API_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '已发布的最新正式版本号，例如 2.1.0'
+        required: true
+        type: string
+      submit:
+        description: '上传并提交微软审核。默认只校验，不会修改商店草稿'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yein-edge-submission
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.repository == 'zxbdzh/yein' && (github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Test submission handling with simulated responses
+        run: node --test .github/submit-edge.test.mjs
+      - name: Verify published ZIP and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+          fi
+          git merge-base --is-ancestor "refs/tags/$tag^{commit}" origin/main
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
+          zip="yein-$VERSION-chromium.zip"
+          gh release download "$tag" --pattern "$zip" --pattern "$zip.sha256" --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          test "$(sha256sum "$zip")" = "$(cat "$zip.sha256")"
+          unzip -tq "$zip"
+          unzip -p "$zip" manifest.json | jq -e --arg v "$VERSION" '.version == $v and .background.service_worker == ("background-" + $v + ".js")'
+          unzip -p "$zip" _locales/zh_CN/messages.json | jq -e '.extensionName.message == "页引"'
+          echo "Verified $zip" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check credentials and submit the verified release
+        env:
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          SUBMIT: ${{ inputs.submit }}
+          VERSION: ${{ inputs.version }}
+        run: node .github/submit-edge.mjs

@@ -255,3 +255,17 @@ jobs:
               "${notes[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi
+
+  edge:
+    name: Submit to Microsoft Edge Add-ons
+    needs: [verify, publish]
+    if: github.repository == 'zxbdzh/yein'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/edge.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
+      submit: true
+    secrets:
+      EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
