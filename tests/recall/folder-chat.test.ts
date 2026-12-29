@@ -56,6 +56,75 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it('用户明确要求新建才给方案，确认修改的名称后创建并移动，重复确认无效', async () => {
+  const session = (await beginChat(saved, tab)).ai!.session!;
+  const create = vi.fn(async ({ parentId, title }: { parentId: string; title: string }) => {
+    const folder = { id: '17', parentId, title };
+    entries.push(folder);
+    return folder;
+  });
+  Object.assign(chrome.bookmarks, { create });
+  ask.mockResolvedValueOnce({ folder: null, reply: '没有匹配 UI 动效的目录。' })
+    .mockResolvedValueOnce({ folder: '其他书签', name: 'UI 动效', reply: '你说得对，界面动效不属于三维后期。' });
+  await respondToChat(ref, { session, ask: '这是动效相关的吧？' });
+  const next = await respondToChat(ref, { session, ask: '那你可以建立一个，这和三维没什么关系' });
+  expect(ask.mock.calls.map(call => call[1].creating)).toEqual([false, true]);
+  expect(next.ai?.proposal).toMatchObject({ parent: '其他书签', name: 'UI 动效' });
+  expect(next.suggested).toBeUndefined();
+  const proposal = next.ai!.proposal!.id;
+  for (const name of ['远程控制', '界面/动效', ' ']) {
+    await expect(respondToChat(ref, { session, create: { proposal, name } })).rejects.toThrow();
+  }
+  expect(create).not.toHaveBeenCalled();
+  expect(move).not.toHaveBeenCalled();
+  const confirm = { session, create: { proposal, name: '界面动效' } };
+  try {
+    expect((await respondToChat(ref, confirm)).folder).toBe('其他书签 / 界面动效');
+    expect(create).toHaveBeenCalledWith({ parentId: '2', title: '界面动效' });
+    expect(move).toHaveBeenCalledWith('7', { parentId: '17' });
+    await expect(respondToChat(ref, confirm)).rejects.toThrow();
+    expect(create).toHaveBeenCalledOnce();
+  } finally { if (entries.at(-1)?.id === '17') entries.pop(); }
+});
+
+it('撤权、父目录改名或用户改变主意后不能再执行旧方案', async () => {
+  const session = (await beginChat(saved, tab)).ai!.session!;
+  const create = vi.fn();
+  Object.assign(chrome.bookmarks, { create });
+  ask.mockResolvedValueOnce({ folder: '其他书签 / 远程控制', name: '串流', reply: '建议单放串流工具。' })
+    .mockResolvedValueOnce({ folder: null, reply: '保留原位。' });
+  const next = await respondToChat(ref, { session, ask: '新建一个串流目录' });
+  const confirm = { session, create: { proposal: next.ai!.proposal!.id, name: '串流' } };
+  contains.mockResolvedValue(false);
+  await expect(respondToChat(ref, confirm)).rejects.toThrow();
+  contains.mockResolvedValue(true);
+  tool.title = '已改名';
+  await expect(respondToChat(ref, confirm)).rejects.toThrow('父目录已变化');
+  tool.title = '远程控制';
+  await respondToChat(ref, { session, ask: '不要新建了' });
+  expect(ask.mock.calls[1]![1].creating).toBe(false);
+  await expect(respondToChat(ref, confirm)).rejects.toThrow('失效');
+  expect(create).not.toHaveBeenCalled();
+});
+
+it('目录已建但移动失败时说明实际进度，再次确认不会重复创建', async () => {
+  const session = (await beginChat(saved, tab)).ai!.session!;
+  const folder = { id: '18', parentId: '2', title: '交互动效' };
+  const create = vi.fn(async () => { entries.push(folder); return folder; });
+  Object.assign(chrome.bookmarks, { create });
+  ask.mockResolvedValueOnce({ folder: null, name: folder.title, reply: '在当前位置新建一个目录。' });
+  const next = await respondToChat(ref, { session, ask: '新建交互动效' });
+  expect(next.ai?.proposal?.parent).toBe('其他书签');
+  const confirm = { session, create: { proposal: next.ai!.proposal!.id, name: folder.title } };
+  move.mockRejectedValueOnce(new Error('未能移动'));
+  try {
+    await expect(respondToChat(ref, confirm)).rejects.toThrow('目录已创建');
+    await expect(respondToChat(ref, confirm)).rejects.toThrow('已有同名目录');
+    expect(create).toHaveBeenCalledOnce();
+    expect(bookmark.parentId).toBe(ref.parentId);
+  } finally { if (entries.at(-1) === folder) entries.pop(); }
+});
+
 it('没有单独勾选收藏推荐、已撤权或已排除网站时不发起分类', async () => {
   await saveModel({ ...model, classify: false });
   expect((await beginChat(saved, tab)).ai?.status).toBe('off');

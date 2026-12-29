@@ -1,7 +1,7 @@
 import { isSummaryUrlAllowed } from './capture';
 import type { FolderQuery } from './folder-query';
 import { modelOrigin, requestFolder } from './model';
-import { availableFolders, editSaved, readSaved } from './quick-save';
+import { availableFolders, createAndMove, editSaved, readSaved } from './quick-save';
 import { contentLimit, questionLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
 import { readModel } from './settings';
 import { readSummarySettings } from './summaries';
@@ -16,6 +16,7 @@ interface Chat {
   model: string;
   turns: FolderQuery['turns'];
   suggested?: SavedBookmark['suggested'];
+  proposal?: { id: string; parent: { id: string; path: string } };
 }
 
 export const chatKey = (tabId: number) => 'folder-chat:' + tabId;
@@ -101,8 +102,14 @@ async function pageFields(tab: Source, url: string, tabId: number, includeConten
   return { title, ...(description ? { description } : {}), ...(content ? { content } : {}) };
 }
 
-async function candidates(text: string) {
-  const folders = (await availableFolders()).filter(f => f.path.length <= 180 && f.path === plain(f.path));
+// 只认本轮用户的请求，不从网页、模型答复或先前回合触发新建。
+function requestsFolder(question: string) {
+  return !/(?:不(?:要|用|想|能|必)|别|禁止|取消|无需).{0,6}(?:建|创)|\b(?:don't|do not|never)\b/iu.test(question)
+    && /新建|创建|建(?:一?个|一下|立|目录|文件夹)|\b(?:create|make|add)\b.*\bfolder\b/iu.test(question);
+}
+
+async function candidates(text: string, asParent: boolean) {
+  const folders = (await availableFolders(asParent)).filter(f => f.path.length <= 180 && f.path === plain(f.path));
   if (folders.length <= 64) return folders;
   // 大目录树只发送有限候选，用户追问中明确提到的目录放在前面。
   const query = text.toLowerCase();
@@ -149,6 +156,17 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
   busy.add(session);
   try {
     const chat = await load();
+    if ('create' in change) {
+      const plan = chat.proposal;
+      if (!plan || change.create?.proposal !== plan.id) throw new Error('新建方案已失效，请重新提问');
+      const tab = await chrome.tabs.get(tabId);
+      if (!tab.active || tab.pendingUrl || tab.incognito || tab.url !== chat.source) throw new Error(expired);
+      await authorizedModel(chat);
+      await load();
+      const moved = await createAndMove(ref, plan.parent, change.create.name);
+      if ((await chrome.storage.session.get(key))[key]?.session === session) await chrome.storage.session.remove(key);
+      return moved;
+    }
     if ('moveTo' in change) {
       await authorizedModel(chat);
       if (!chat.suggested || change.moveTo !== chat.suggested.id) throw new Error('请重新选择推荐目录');
@@ -159,28 +177,42 @@ export async function respondToChat(ref: BookmarkRef, change: ChatChange): Promi
     if (typeof change.ask !== 'string' || change.ask.length > questionLimit) throw new Error('提问过长');
     const question = plain(change.ask, questionLimit);
     if (change.ask.trim() && !question) throw new Error('请用文字说明想怎么分类');
+    if (chat.proposal) {
+      delete chat.proposal;
+      await chrome.storage.session.set({ [key]: chat });
+    }
     const [tab, saved] = await Promise.all([chrome.tabs.get(tabId), readSaved(ref)]);
     if (!tab.active || tab.incognito || tab.pendingUrl || tab.url !== chat.source || !await allowed(ref.url)) throw new Error(expired);
     const page = await pageFields(tab, ref.url, tabId, chat.turns.length === 0);
-    const folders = await candidates([question, ...chat.turns.map(turn => turn.question), page.title, page.description].join(' '));
-    if (!folders.length) throw new Error('尚无可推荐的自建目录，书签已保留');
+    const creating = requestsFolder(question);
+    const folders = await candidates([question, ...chat.turns.map(turn => turn.question), page.title, page.description].join(' '), creating);
     const settings = await authorizedModel(chat);
     await load();
     const paths = folders.map(item => item.path);
-    const advice = await requestFolder(settings, {
-      ...page, domain: new URL(ref.url).hostname, folders: paths, turns: chat.turns, question
-    });
-    if (advice.folder && !agrees(advice.reply, advice.folder, paths)) {
+    const advice = !folders.length && !creating
+      ? { folder: null, reply: '还没有可选的自建目录，书签先留在原处。' }
+      : await requestFolder(settings, {
+        ...page, domain: new URL(ref.url).hostname, folders: paths, turns: chat.turns, question, creating
+      });
+    if (!creating && advice.folder && !agrees(advice.reply, advice.folder, paths)) {
       throw new Error('AI 给的目录和理由对不上，已改用本机推荐');
     }
     // 等模型期间可能已切页、关闭提示或改了书签，迟到的答复不得覆盖新会话。
     const latest = await readSaved(ref);
-    await authorizedModel(await load());
     const choice = advice.folder === null ? undefined : folders.find(item => item.path === advice.folder);
-    chat.suggested = choice?.id === saved.parentId ? undefined : choice;
-    chat.turns = [...chat.turns.slice(-5), { question, answer: advice.reply, folder: choice?.path ?? null }];
+    const ai: NonNullable<SavedBookmark['ai']> = { status: 'ready', session, reply: advice.reply };
+    chat.suggested = creating || choice?.id === saved.parentId ? undefined : choice;
+    if (creating && advice.name) {
+      const parent = choice ?? (await availableFolders(true)).find(item => item.id === saved.parentId);
+      if (!parent) throw new Error('请指定一个可写的父目录');
+      const id = crypto.randomUUID();
+      chat.proposal = { id, parent };
+      ai.proposal = { id, parent: parent.path, name: advice.name };
+    }
+    await authorizedModel(await load());
+    chat.turns = [...chat.turns.slice(-5), { question, answer: advice.reply, folder: creating ? null : choice?.path ?? null }];
     await chrome.storage.session.set({ [key]: chat });
-    return { ...latest, suggested: chat.suggested, ai: { status: 'ready', session, reply: advice.reply } };
+    return { ...latest, suggested: chat.suggested, ai };
   } finally {
     busy.delete(session);
   }

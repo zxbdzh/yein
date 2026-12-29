@@ -209,6 +209,27 @@ describe('收藏编辑器', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('新建方案可改名，输入框回车不会执行，点击确认才新建并移入', async () => {
+    const proposal = { id: 'p1', name: 'UI 动效', parent: '收藏夹栏 / 设计与创作' };
+    const onEdit = vi.fn()
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '没有匹配的目录。' } })
+      .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '可以单独整理界面动效。', proposal } })
+      .mockResolvedValueOnce({ ...base, parentId: '17', folder: '设计与创作 / 界面动效' });
+    renderEditor({ ai: ready }, onEdit);
+    await screen.findByText('没有匹配的目录。');
+    fireEvent.click(screen.getByRole('button', { name: '聊一聊' }));
+    fireEvent.change(screen.getByLabelText('问 AI'), { target: { value: '帮我新建一个' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    const name = await screen.findByLabelText('新目录名');
+    expect(screen.getByText('父目录：' + proposal.parent)).toBeVisible();
+    expect(name).toHaveValue('UI 动效');
+    fireEvent.change(name, { target: { value: '界面动效' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '新建并移入' }));
+    expect(onEdit).toHaveBeenLastCalledWith({ session: 's1', create: { proposal: 'p1', name: '界面动效' } });
+    expect(await screen.findByText('设计与创作 / 界面动效')).toBeVisible();
+  });
   it('聊一聊可多轮修正并保留上下文，只把最新推荐用于移动', async () => {
     const onEdit = vi.fn()
       .mockResolvedValueOnce({ ...base, ai: { ...ready, reply: '先放工具' }, suggested: { id: '9', path: '工具/图片' } })

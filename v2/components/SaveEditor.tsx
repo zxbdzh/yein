@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import {
   Check, ChevronUp, CircleAlert, Eraser, FolderInput, MessageCircle, PencilLine, RotateCcw, Send, Settings, Sparkle, X
 } from 'lucide-react';
-import { purposeLimit, questionLimit } from '../../src/recall/save-types';
+import { folderNameLimit, purposeLimit, questionLimit, validFolderName } from '../../src/recall/save-types';
 import type { SaveChange, SavedBookmark } from '../../src/recall/save-types';
 import './save-editor.css';
 
@@ -57,6 +57,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
   const unanswered = pendingQuestion || failure?.question;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState('');
+  const [folderName, setFolderName] = useState('');
   const [chatting, setChatting] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const history = useRef<HTMLUListElement>(null);
@@ -112,6 +113,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
   useEffect(() => {
     if (!incoming || held || busy || moved) return;
     setCurrent(prev => ({ ...prev, ai: incoming.ai, suggested: incoming.suggested }));
+    setFolderName(incoming.ai?.proposal?.name ?? '');
     setTurns(list => [...list, { question: pendingQuestion ?? '', reply: incoming.ai?.reply ?? '', folder: incoming.suggested?.id }]);
     setIncoming(undefined);
     setPendingQuestion(undefined);
@@ -120,7 +122,7 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
   async function run(change: SaveChange): Promise<boolean> {
     // 上一次提交还没回来时不再发新的，避免回车连按重复提交。
     if (busy) return false;
-    if ('moveTo' in change) {
+    if ('moveTo' in change || 'create' in change) {
       // 点击本机建议后，即使移动失败也不能复活旧推荐或用另一目录自动重试。
       request.current++;
       setIncoming(undefined);
@@ -155,6 +157,8 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
     const ticket = ++request.current;
     // 主动纠正时旧按钮会卸载，不一定能收到离开或失焦事件。
     if (text) {
+      setFolderName('');
+      setCurrent(prev => prev.ai?.proposal ? { ...prev, ai: { ...prev.ai, proposal: undefined } } : prev);
       guards.current.clear();
       setHeld(false);
     }
@@ -420,6 +424,26 @@ export function SaveEditor({ saved, onEdit, onClose, toast = false, closeLabel }
             </div>
           ) : correcting ? (
             <button type="button" className="se-btn se-move" disabled>正在重新推荐</button>
+          ) : ai?.proposal && ai.session ? (
+            <div className="se-create">
+              <span>父目录：{ai.proposal.parent}</span>
+              <label>新目录名
+                <input className="se-input" value={folderName} readOnly={busy} maxLength={folderNameLimit}
+                  onChange={event => setFolderName(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') event.stopPropagation(); }} />
+              </label>
+              {folderName.trim() && !validFolderName(folderName) && <span role="alert">请填写单个目录名，不含斜杠</span>}
+              <div className="se-row">
+                <button type="button" className="se-btn" disabled={busy} onClick={() => {
+                  setCurrent(prev => ({ ...prev, ai: { ...ai, proposal: undefined } }));
+                  setError('');
+                }}>取消</button>
+                <button type="button" className="se-btn se-move" disabled={busy || !validFolderName(folderName)}
+                  onClick={() => {
+                    if (ai.proposal && ai.session) void run({ create: { proposal: ai.proposal.id, name: folderName.trim() }, session: ai.session });
+                  }}><FolderInput {...icon} />新建并移入</button>
+              </div>
+            </div>
           ) : suggested && (
             <>
               <button type="button" className="se-btn se-move" aria-label={`移到 ${suggested.path}`}

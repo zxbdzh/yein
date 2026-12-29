@@ -80,7 +80,7 @@ Pick a [Coolors palette](https://coolors.co/151816-497157-c8f24f-f8f5e6-fd8962) 
 
 - **Edit a note.** Open the bookmarked page, clear the search box and click **已收藏** (bookmarked). This keeps the original bookmark. The browser star and <kbd>Ctrl</kbd> + <kbd>D</kbd> still work.
 - **Save a link.** Right-click a page or link and choose **收藏此页** (bookmark this page) or **收藏此链接** (bookmark this link). If the site blocks the prompt, click the toolbar icon to continue.
-- **Change folders.** PageCue suggests folders on your device based on existing bookmarks. The bookmark stays put until you click **移到** (move).
+- **Change folders.** PageCue suggests folders on your device based on existing bookmarks. Click **移到** (move) to accept a suggestion.
 
 </details>
 
@@ -129,7 +129,7 @@ In **模型** (model), enter an OpenAI-compatible endpoint, a model name and a k
 
 **Search terms.** Each time you click **用模型补搜** and confirm, PageCue sends only the current query to the model. It searches for the suggested terms on your device.
 
-**Folder suggestions.** Enable **收藏时让 AI 推荐目录** separately and save. Bookmarking through PageCue or clicking **已收藏** requests a suggestion from your existing folders. Click **聊一聊** to ask why a folder fits or explain your plans. Only **移到** moves the bookmark.
+**Folder suggestions.** Enable **收藏时让 AI 推荐目录** separately and save. Bookmarking through PageCue or clicking **已收藏** requests a suggestion from your existing folders. Click **聊一聊** to ask why a folder fits or clarify your plans. If nothing fits, ask for a new folder. Review the parent and edit the name. Only **新建并移入** creates the folder and moves the bookmark into it.
 
 The first recommendation request can include the title, domain, candidate folder paths, a description if needed and up to the first 2,000 characters of page text. Follow-ups include your question and up to six recent exchanges without resending the page text. When you save an unopened link from the context menu, PageCue doesn’t visit the target or send the source page’s title, description or text.
 
@@ -154,7 +154,7 @@ Click the toolbar icon first. If no shortcut is assigned, clear the search box a
 <details>
 <summary>Why does PageCue need bookmarks? Will it reorganize them or read all my history?</summary>
 
-It searches and saves browser bookmarks directly. No import is needed. Searching never moves a bookmark; click **移到** to move one. History search is off until you [enable it and grant access](#settings).
+It searches and saves browser bookmarks directly. No import is needed. Searching never moves a bookmark; only **移到** and **新建并移入** do. History search is off until you [enable it and grant access](#settings).
 
 </details>
 

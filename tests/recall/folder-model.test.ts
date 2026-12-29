@@ -52,6 +52,18 @@ describe('recall outputTokens', () => {
 });
 
 describe('recall requestFolder', () => {
+  it('只有新建请求才接受单层目录草案，父目录必须可核对', async () => {
+    const advice = { folder: '工具/远程控制', name: '串流', reply: '可以把串流工具单独分出来。' };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(advice)).mockResolvedValueOnce(reply(advice));
+    vi.stubGlobal('fetch', fetchMock);
+    const query = { ...input, creating: true, question: '那就建一个吧' };
+    await expect(requestFolder(settings, query)).resolves.toEqual(advice);
+    await expect(requestFolder(settings, input)).rejects.toThrow('模型收藏推荐失败');
+    for (const patch of [{ name: '上级/下级' }, { name: ' ' }, { folder: '未提供' }, { folder: '错误上级/远程控制' }, { reply: '已经创建好目录' }]) {
+      fetchMock.mockResolvedValueOnce(reply({ ...advice, ...patch }));
+      await expect(requestFolder(settings, query)).rejects.toThrow('模型收藏推荐失败');
+    }
+  });
   it('sends only allowlisted projected context and fixed instructions', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(reply({ folder: '工具/远程控制', reply: '网页讨论的是远程控制工具，适合这个目录。' }));
     vi.stubGlobal('fetch', fetchMock);

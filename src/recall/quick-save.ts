@@ -1,6 +1,6 @@
 import { isWebUrl, readSavedPurposes, savedPurposeKey, savedPurposePrefix } from './bookmarks';
 import { privateValues } from './private-store';
-import { purposeLimit, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
+import { purposeLimit, validFolderName, type BookmarkRef, type SaveChange, type SavedBookmark } from './save-types';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 let pending: Promise<unknown> = Promise.resolve();
@@ -91,11 +91,11 @@ function bookmarkIndex(tree: Node[]) {
   return { nodes, byId, path, writable, choice };
 }
 
-export async function availableFolders() {
+export async function availableFolders(asParent = false) {
   const { nodes, choice, writable } = bookmarkIndex(await chrome.bookmarks.getTree());
   // 带子目录的文件夹只是分类层，推荐到这一层会把书签丢进空壳，不作为候选。
-  return nodes.filter(node => node.title.trim() && node.parentId !== '0' && writable(node)
-    && !(node.children ?? []).some(child => child.url === undefined))
+  return nodes.filter(node => node.title.trim() && writable(node) && (asParent || (node.parentId !== '0'
+    && !(node.children ?? []).some(child => child.url === undefined))))
     .flatMap(node => choice(node.id) ?? []);
 }
 
@@ -197,6 +197,36 @@ export async function editSaved(
     await current(ref);
     const moved = await chrome.bookmarks.move(ref.id, { parentId: change.moveTo });
     return describe(moved);
+  });
+}
+
+// 只接收会话中已确认的父目录。创建和移动不是原子操作，失败时不删除可能已被使用的目录。
+export function createAndMove(ref: BookmarkRef, parent: { id: string; path: string }, name: string) {
+  checkRef(ref);
+  return serialize(async () => {
+    if (!validFolderName(name)) throw new Error('请填写单个有效的目录名');
+    const title = name.trim();
+    const { nodes, byId, choice, writable, path } = bookmarkIndex(await chrome.bookmarks.getTree());
+    const folder = byId.get(parent.id);
+    if (!folder || !writable(folder) || choice(parent.id)?.path !== parent.path) throw new Error('父目录已变化，请重新提问');
+    const destination = parent.path + ' / ' + title;
+    const normalized = destination.normalize('NFKC').toLowerCase();
+    if (nodes.some(item => item.url === undefined && path(item.id).normalize('NFKC').toLowerCase() === normalized)) {
+      throw new Error('已有同名目录，请换个名称或改用已有目录');
+    }
+    if ((await current(ref)).unmodifiable) throw new Error('此书签不可修改');
+    const created = await chrome.bookmarks.create({ parentId: parent.id, title });
+    try {
+      const target = bookmarkIndex(await chrome.bookmarks.getTree());
+      const child = target.byId.get(created.id);
+      if (!child || child.parentId !== parent.id || !target.writable(child) || target.choice(child.id)?.path !== destination) {
+        throw new Error('目录已变化');
+      }
+      await current(ref);
+      return describe(await chrome.bookmarks.move(ref.id, { parentId: created.id }));
+    } catch {
+      throw new Error('目录已创建，未能确认移入结果，请在书签中查看');
+    }
   });
 }
 
