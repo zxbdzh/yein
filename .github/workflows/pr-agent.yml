@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
-      pull-requests: read
-      issues: write
+      # GitHub 按目标对象校验讨论区写权限。这里只允许操作 PR，不授予代码写权限。
+      pull-requests: write
     concurrency:
       group: pr-agent-${{ github.event.issue.number }}
       cancel-in-progress: false
 
     steps:
-      - name: 检查来源和审查记录，只获取代码差异
+      - name: 检查来源、差异和评论写入权限
         id: check
         shell: python
         env:
@@ -64,7 +64,11 @@ jobs:
           if json.loads(api(f"pulls/{number}"))["head"]["sha"] != sha:
               raise SystemExit("获取差异时提交已变化，请重新触发")
           Path("changes.diff").write_bytes(diff)
+          # 先创建一条进度评论，若权限不足，在消耗模型额度前停止。
+          progress = json.loads(api(f"issues/{number}/comments", "--method", "POST",
+                                    "-f", f"body=PR-Agent 正在审查提交 `{sha[:7]}`，仅检查代码差异。"))
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"comment_id={int(progress['id'])}", file=out)
               print(f"sha={sha}", file=out)
 
       - name: 仅把差异传给 PR-Agent v0.51.0
@@ -139,6 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.check.outputs.sha }}
           PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ steps.check.outputs.comment_id }}
         run: |
           import json, os, subprocess
           from pathlib import Path
@@ -168,5 +173,15 @@ jobs:
           pr = json.loads(subprocess.check_output(api + [f"repos/{repo}/pulls/{number}"]))
           if pr["state"] != "open" or pr["head"]["sha"] != sha or pr["base"]["ref"] != "main":
               raise SystemExit("PR 已变化，未发布过期结果")
-          subprocess.run(api + [f"repos/{repo}/issues/{number}/comments", "--method", "POST", "--input", "-", "--silent"],
+          comment_id = int(os.environ["COMMENT_ID"])
+          subprocess.run(api + [f"repos/{repo}/issues/comments/{comment_id}", "--method", "PATCH", "--input", "-", "--silent"],
                          input=json.dumps({"body": body}).encode(), check=True)
+
+      - name: 审查失败时更新进度评论
+        if: failure() && steps.check.outputs.comment_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ steps.check.outputs.comment_id }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
+            -f "body=PR-Agent 未完成审查或提交已变化，请查看[运行记录]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)。" --silent
