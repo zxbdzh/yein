@@ -82,6 +82,32 @@ it('keeps the first handshake valid when a second trigger arrives before it', as
   expect(action.openPopup).not.toHaveBeenCalled();
 });
 
+it('keeps the changing launcher frame separate from the non-interactive backdrop', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const attach = vi.spyOn(Element.prototype, 'attachShadow');
+  const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
+  const animate = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+  try {
+    const pending = showLauncher(document.URL, 'chrome-extension://test/launcher.html', 'token', 'stamp');
+    const root = attach.mock.results[0]!.value as ShadowRoot;
+    const frame = root.querySelector('iframe')!;
+    expect(root.mode).toBe('closed');
+    expect(frame.parentNode).toBe(root);
+    expect(frame.previousElementSibling).toHaveStyle({ pointerEvents: 'none', position: 'absolute' });
+    expect(animate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await pending).toBe(false);
+    expect(root.host.isConnected).toBe(false);
+  } finally {
+    attach.mockRestore();
+    if (originalAnimate) Object.defineProperty(HTMLElement.prototype, 'animate', originalAnimate);
+    else delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+    await vi.advanceTimersByTimeAsync(3000);
+  }
+});
+
 it('opens the native popup if the embedded search never acknowledges the action', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));

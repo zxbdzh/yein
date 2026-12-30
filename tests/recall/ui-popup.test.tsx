@@ -120,6 +120,30 @@ describe('2.0 搜索弹窗', () => {
     return workers;
   }
 
+  it('空结果改词时沿用已显示的高度，连续输入不收缩，收到新结果后恢复自适应', () => {
+    const workers = captureWorkers();
+    const { container } = render(<App />);
+    const worker = workers[0]!;
+    worker.reply();
+    const input = screen.getByLabelText('搜索');
+    fireEvent.change(input, { target: { value: 'ssssss' } });
+    worker.reply();
+    expect(screen.getByText(/没找到/)).toBeVisible();
+    const body = container.querySelector<HTMLElement>('.body')!;
+    Object.defineProperty(body, 'offsetHeight', { value: 109, configurable: true });
+    fireEvent.change(input, { target: { value: 's' } });
+    expect(body.style.height).toBe('109px');
+    expect(screen.queryByText(/没找到/)).toBeNull();
+    Object.defineProperty(body, 'offsetHeight', { value: 54 });
+    fireEvent.change(input, { target: { value: 'ss' } });
+    worker.reply(pages[1]!);
+    expect(body.style.height).toBe('109px');
+    expect(screen.queryByRole('listitem')).toBeNull();
+    worker.reply(pages[0]!);
+    expect(body.style.height).toBe('');
+    expect(screen.getByRole('listitem')).toBeVisible();
+  });
+
   it('检索未完成也立即回显，只派发最新输入；旧结果不可点、不可回车', () => {
     const workers = captureWorkers();
     const { unmount } = render(<App />);

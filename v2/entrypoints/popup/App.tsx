@@ -233,7 +233,8 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
   const suggestions = useMemo(() => (text ? expandLocal(text) : []), [text]);
   const request = useMemo(() => ({ text, range, extraTerms: [...(localTerms ?? []), ...(modelTerms ?? [])] }),
     [text, range, localTerms, modelTerms]);
-  const { pages, pending, previousCount } = useSearch(state, request);
+  const { pages, pending } = useSearch(state, request);
+  const [waitingHeight, setWaitingHeight] = useState<number>();
   const waiting = pending && !pages.length;
   // 选中行按网址锁定：历史分批加入、结果重排时不会悄悄换成别页。
   const anchored = anchor ? pages.findIndex((page) => page.url === anchor) : -1;
@@ -284,7 +285,12 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
     setSelected(0);
     setAnchor(undefined);
     setStart(0);
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    const body = bodyRef.current;
+    if (body) {
+      // 空状态、最近标签和展开行的实际高度都无法由命中数量推算。连打期间只保留高度。
+      if (!waiting) setWaitingHeight(body.offsetHeight);
+      body.scrollTop = 0;
+    }
   }
 
   // 改词或清空都会作废在途的模型请求，迟到的响应不再写入结果。
@@ -593,9 +599,9 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
         </div>
       )}
 
-      <div className="body" ref={bodyRef} onScroll={onScroll} aria-busy={pending}>
-        {/* 新词未完成时不显示或打开旧结果，保留原列表高度以免面板反复收缩。 */}
-        {waiting ? <div style={{ height: Math.min(previousCount, PAGE_SIZE) * ROW_HEIGHT }} /> : shown.length > 0 ? (
+      <div className="body" ref={bodyRef} onScroll={onScroll} aria-busy={pending}
+        style={waiting ? { height: waitingHeight } : undefined}>
+        {!waiting && (shown.length > 0 ? (
           <ul className="list" style={{
             paddingTop: offsetOf(first),
             paddingBottom: (pages.length - first - shown.length) * ROW_HEIGHT + (openIndex >= first + shown.length ? extra : 0)
@@ -691,7 +697,7 @@ export default function App({ onDismiss }: { onDismiss?: () => void } = {}) {
               </>
             )}
           </div>
-        ) : null}
+        ) : null)}
       </div>
 
       {notice && (
