@@ -110,5 +110,5 @@ export function useSearch(state: Library | undefined, query: SearchQuery) {
     return rows;
   }, [state, query, fallback, result, source]);
   const pending = !!state && !!query.text && !fallback && (result?.query !== query || result.source !== source);
-  return { pages, pending, previousCount: result?.urls.length ?? 0 };
+  return { pages, pending };
 }

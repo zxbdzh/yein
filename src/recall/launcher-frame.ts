@@ -58,14 +58,16 @@ export function showLauncher(url: string, frameUrl: string, token: string, stamp
     window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', hide);
     // Ego 窗口里 <dialog> 顶层中的跨源 iframe 不上屏，改用最高层级固定层；尺寸和输入仍只在扩展内。
-    // 遮罩把后面的网页模糊掉；遮罩色保持不变，旧版残留层仍能按样式认出。
-    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;';
+    host.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgb(17 28 48 / 10%)!important;';
+    // 模糊层不包裹 iframe，避免列表伸缩时按卡片阴影的矩形范围重绘背景。
+    const backdrop = document.createElement('div');
+    backdrop.style.cssText = 'position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);';
     frame.title = '页引 搜索';
     // Chromium 给两端配色方案不同的透明 iframe 补不透明底色，整页会被盖白；两端显式用宿主页正在用的那套方案。
     const declared = getComputedStyle(document.documentElement).colorScheme;
     const scheme = !declared || declared === 'normal'
       ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : declared.split(' ')[0];
-    frame.style.cssText = `display:block;border:0;width:100%;height:100%;color-scheme:${scheme};background:transparent;`;
+    frame.style.cssText = `position:relative;display:block;border:0;width:100%;height:100%;color-scheme:${scheme};background:transparent;`;
     frame.src = frameUrl;
     frame.addEventListener('load', () => {
       frame.contentWindow?.postMessage({ token, scheme }, new URL(frameUrl).origin, [port2]);
@@ -77,9 +79,7 @@ export function showLauncher(url: string, frameUrl: string, token: string, stamp
       document.addEventListener('focusin', keepFocus);
       resolve(true);
     };
-    host.attachShadow({ mode: 'closed' }).append(frame);
+    host.attachShadow({ mode: 'closed' }).append(backdrop, frame);
     document.documentElement.append(host);
-    // 模糊层淡入，不突然弹出；系统关闭动效或没有动画接口时直接显示。
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) host.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   });
 }
