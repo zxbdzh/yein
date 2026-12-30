@@ -1,6 +1,10 @@
 name: PR-Agent review
 
 on:
+  # 用默认分支的工作流，绝不检出或执行待审分支的代码。
+  pull_request_target:
+    branches: [main]
+    types: [opened, ready_for_review]
   issue_comment:
     types: [created]
 
@@ -8,23 +12,30 @@ permissions: {}
 
 jobs:
   review:
-    # 只接受仓库所有者在 PR 讨论区单独发出的命令。其他评论不占用审查队列。
+    # 在启动作业前排除外部 PR、草稿和无关评论，避免占用审查队列。
     if: >-
       github.repository == 'zxbdzh/yein' &&
       github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner &&
-      github.event.comment.user.type == 'User' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.issue.pull_request &&
-      github.event.issue.state == 'open' &&
-      github.event.comment.body == '/review'
+      (
+        (github.event_name == 'pull_request_target' &&
+         github.event.pull_request.user.login == github.repository_owner &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.draft == false) ||
+        (github.event_name == 'issue_comment' &&
+         github.event.comment.user.type == 'User' &&
+         github.event.comment.user.login == github.repository_owner &&
+         github.event.issue.pull_request &&
+         github.event.issue.state == 'open' &&
+         github.event.comment.body == '/review')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 6
     permissions:
       # GitHub 按目标对象校验讨论区写权限。这里只允许操作 PR，不授予代码写权限。
       pull-requests: write
     concurrency:
-      group: pr-agent-${{ github.event.issue.number }}
+      group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: false
 
     steps:
@@ -38,9 +49,10 @@ jobs:
           from pathlib import Path
 
           event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-          if event["comment"]["body"] != "/review":
+          automatic = os.environ["GITHUB_EVENT_NAME"] == "pull_request_target"
+          if not automatic and event["comment"]["body"] != "/review":
               raise SystemExit(0)
-          number = int(event["issue"]["number"])
+          number = int(event["pull_request" if automatic else "issue"]["number"])
           repo = os.environ["GITHUB_REPOSITORY"]
           def api(path, *args):
               return subprocess.check_output(["gh", "api", f"repos/{repo}/{path}", *args])
@@ -51,10 +63,16 @@ jobs:
               print("跳过已关闭、跨仓库或非 main 的 PR")
               raise SystemExit(0)
           sha = pr["head"]["sha"]
+          # 排队期间若已转回草稿或追加提交，不能替新版本自动发起审查。
+          if automatic and (pr["draft"] or sha != event["pull_request"]["head"]["sha"]):
+              raise SystemExit(0)
           marker = f"<!-- yein-pr-agent:{sha} -->"
           pages = json.loads(api(f"issues/{number}/comments?per_page=100", "--paginate", "--slurp"))
-          if any(c["user"]["login"] == "github-actions[bot]" and marker in c["body"] for page in pages for c in page):
-              print("该提交已有审查结果")
+          # 同一提交不重复计费。首次自动审查成功后，后续提交仅可手动复查。
+          if any(c["user"]["login"] == "github-actions[bot]" and
+                 (marker in c["body"] or (automatic and "<!-- yein-auto-review -->" in c["body"]))
+                 for page in pages for c in page):
+              print("该 PR 已完成自动审查或该提交已有审查结果")
               raise SystemExit(0)
           if pr["changed_files"] > 40 or pr["additions"] + pr["deletions"] > 2000:
               raise SystemExit("变更过大，请拆分后再审查")
@@ -142,7 +160,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.check.outputs.sha }}
-          PR_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           COMMENT_ID: ${{ steps.check.outputs.comment_id }}
         run: |
           import json, os, subprocess
@@ -171,7 +189,11 @@ jobs:
                   "仅检查代码差异，未执行测试。\n\n~~~text\n" + text[:12000] + "\n~~~")
           api = ["gh", "api"]
           pr = json.loads(subprocess.check_output(api + [f"repos/{repo}/pulls/{number}"]))
-          if pr["state"] != "open" or pr["head"]["sha"] != sha or pr["base"]["ref"] != "main":
+          automatic = os.environ["GITHUB_EVENT_NAME"] == "pull_request_target"
+          if automatic:
+              body = "<!-- yein-auto-review -->\n" + body
+          if (pr["state"] != "open" or pr["head"]["sha"] != sha or pr["base"]["ref"] != "main"
+                  or (automatic and pr["draft"])):
               raise SystemExit("PR 已变化，未发布过期结果")
           comment_id = int(os.environ["COMMENT_ID"])
           subprocess.run(api + [f"repos/{repo}/issues/comments/{comment_id}", "--method", "PATCH", "--input", "-", "--silent"],
